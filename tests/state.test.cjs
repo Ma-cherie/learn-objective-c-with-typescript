@@ -77,6 +77,16 @@ test('storage failure falls back to in-memory state', () => {
   assert.equal(store.getState().storageAvailable, false);
 });
 
+test('explicitly absent storage reports unavailable while retaining in-memory transitions', () => {
+  const store = createStore({ storage: null, storageKey: 'test', course: fixtureCourse });
+
+  assert.equal(store.getState().storageAvailable, false);
+  store.markViewed('card-1');
+  store.recordAnswer('q-p1', 'right', true, 'properties');
+  assert.deepEqual(store.getState().viewed, ['card-1']);
+  assert.equal(store.getProgress().answered, 1);
+});
+
 test('initial progress derives card and question totals and avoids zero division', () => {
   const store = createStore({ storage: memoryStorage(), storageKey: 'test', course: fixtureCourse });
 

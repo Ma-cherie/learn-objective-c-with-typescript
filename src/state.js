@@ -109,7 +109,7 @@
         }
       })();
     var storageKey = options.storageKey || DEFAULT_STORAGE_KEY;
-    var storageAvailable = true;
+    var storageAvailable = storage !== null && storage !== undefined;
     var state = initialState(parts, storageAvailable);
 
     if (storage) {
