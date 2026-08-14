@@ -513,8 +513,8 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
     });
   }
 
-  function normalizeSelection(selected) {
-    return Array.isArray(selected) ? selected.slice().sort() : selected;
+  function cloneSelection(selected) {
+    return Array.isArray(selected) ? selected.slice() : selected;
   }
 
   function courseParts(course) {
@@ -639,7 +639,7 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
     }
 
     function makeAnswer(questionId, selected, correct, topic) {
-      var normalized = normalizeSelection(selected);
+      var normalized = cloneSelection(selected);
       return {
         selected: clone(normalized),
         firstCorrect: Boolean(correct),
@@ -654,7 +654,7 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
       var previous = state.answers[questionId];
       if (!previous) return makeAnswer(questionId, selected, correct, topic);
       return Object.assign({}, previous, {
-        currentSelected: clone(normalizeSelection(selected)),
+        currentSelected: clone(cloneSelection(selected)),
         currentCorrect: Boolean(correct),
         attempts: (Number(previous.attempts) || 1) + 1,
         topic: previous.topic || topic || getQuestionTopic(questionId),
@@ -816,43 +816,43 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
     return (options || []).find(function matches(option) { return option.id === id; });
   }
 
-  function renderChoiceControl(card, selected) {
+  function renderChoiceControl(card, selected, disabled) {
     var isMultiple = card.questionType === 'multiple';
     var values = selectedValues(selected);
     return '<fieldset class="question-options"><legend class="visually-hidden">' + escapeHtml(card.prompt) + '</legend>'
       + (card.options || []).map(function renderOption(option) {
         var controlId = 'answer-' + card.id + '-' + option.id;
         var checked = values.indexOf(option.id) !== -1;
-        return '<label class="answer-option" for="' + escapeHtml(controlId) + '"><input id="' + escapeHtml(controlId) + '" type="' + (isMultiple ? 'checkbox' : 'radio') + '" name="answer-' + escapeHtml(card.id) + '" value="' + escapeHtml(option.id) + '"' + (checked ? ' checked' : '') + '><span>' + escapeHtml(option.label) + '</span></label>';
+        return '<label class="answer-option" for="' + escapeHtml(controlId) + '"><input id="' + escapeHtml(controlId) + '" type="' + (isMultiple ? 'checkbox' : 'radio') + '" name="answer-' + escapeHtml(card.id) + '" value="' + escapeHtml(option.id) + '"' + (checked ? ' checked' : '') + (disabled ? ' disabled' : '') + '><span>' + escapeHtml(option.label) + '</span></label>';
       }).join('') + '</fieldset>';
   }
 
-  function renderMatchControl(card, selected) {
+  function renderMatchControl(card, selected, disabled) {
     var values = selectedValues(selected);
     return '<div class="match-options">' + (card.items || []).map(function renderItem(item) {
       var selectedPair = values.find(function mapsItem(pair) { return pair.indexOf(item.id + ':') === 0; });
       var selectedChoiceId = selectedPair ? selectedPair.slice(item.id.length + 1) : '';
       var controlId = 'answer-' + card.id + '-' + item.id;
-      return '<label class="match-row" for="' + escapeHtml(controlId) + '"><span>' + escapeHtml(item.label) + '</span><select id="' + escapeHtml(controlId) + '" data-match-left="' + escapeHtml(item.id) + '" aria-label="' + escapeHtml(item.label) + '"><option value="">请选择</option>'
+      return '<label class="match-row" for="' + escapeHtml(controlId) + '"><span>' + escapeHtml(item.label) + '</span><select id="' + escapeHtml(controlId) + '" data-match-left="' + escapeHtml(item.id) + '" aria-label="' + escapeHtml(item.label) + '"' + (disabled ? ' disabled' : '') + '><option value="">请选择</option>'
         + (card.choices || []).map(function renderChoice(choice) { return '<option value="' + escapeHtml(choice.id) + '"' + (choice.id === selectedChoiceId ? ' selected' : '') + '>' + escapeHtml(choice.label) + '</option>'; }).join('')
         + '</select></label>';
     }).join('') + '</div>';
   }
 
-  function renderSequenceControl(card, selected) {
+  function renderSequenceControl(card, selected, disabled) {
     var values = selectedValues(selected);
     var order = values.length === (card.items || []).length ? values : (card.items || []).map(function itemId(item) { return item.id; });
     return '<ol class="sequence-options" data-sequence>' + order.map(function renderSequenceItem(itemId, index) {
       var item = optionById(card.items, itemId);
       if (!item) return '';
-      return '<li data-sequence-id="' + escapeHtml(item.id) + '"><span>' + escapeHtml(item.label) + '</span><span class="sequence-actions"><button type="button" class="secondary-button" data-action="move-sequence" data-direction="up"' + (index === 0 ? ' disabled' : '') + ' aria-label="将“' + escapeHtml(item.label) + '”上移">上移</button><button type="button" class="secondary-button" data-action="move-sequence" data-direction="down"' + (index === order.length - 1 ? ' disabled' : '') + ' aria-label="将“' + escapeHtml(item.label) + '”下移">下移</button></span></li>';
+      return '<li data-sequence-id="' + escapeHtml(item.id) + '"><span>' + escapeHtml(item.label) + '</span><span class="sequence-actions"><button type="button" class="secondary-button" data-action="move-sequence" data-direction="up"' + (disabled || index === 0 ? ' disabled' : '') + ' aria-label="将“' + escapeHtml(item.label) + '”上移">上移</button><button type="button" class="secondary-button" data-action="move-sequence" data-direction="down"' + (disabled || index === order.length - 1 ? ' disabled' : '') + ' aria-label="将“' + escapeHtml(item.label) + '”下移">下移</button></span></li>';
     }).join('') + '</ol>';
   }
 
-  function renderQuestionControls(card, selected) {
-    if (card.questionType === 'match') return renderMatchControl(card, selected);
-    if (card.questionType === 'sequence') return renderSequenceControl(card, selected);
-    return renderChoiceControl(card, selected);
+  function renderQuestionControls(card, selected, disabled) {
+    if (card.questionType === 'match') return renderMatchControl(card, selected, disabled);
+    if (card.questionType === 'sequence') return renderSequenceControl(card, selected, disabled);
+    return renderChoiceControl(card, selected, disabled);
   }
 
   function feedbackForSelection(card, selected) {
@@ -913,7 +913,7 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
     return '<article class="lesson-card question-card" data-card-id="' + escapeHtml(card.id) + '">'
       + '<p class="eyebrow">练习</p><h2 id="card-title" tabindex="-1">' + escapeHtml(card.prompt) + '</h2>'
       + '<p class="question-intro">先判断你的答案，再展开提示回顾关键概念。</p>'
-      + renderQuestionControls(card, selected)
+      + renderQuestionControls(card, selected, showingFeedback)
       + '<div class="question-actions"><button type="button" class="secondary-button" data-action="show-hint">显示提示</button>'
       + (showingFeedback ? '' : '<button type="button" class="primary-button" data-action="submit-answer"' + (complete ? '' : ' disabled aria-disabled="true"') + '>提交答案</button>') + '</div>'
       + '<p class="hint" hidden>' + escapeHtml(card.hint || '') + '</p>' + (showingFeedback ? renderFeedback(card, answerState) : '')
@@ -1128,8 +1128,10 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
         if (target.getAttribute('data-direction') === 'up') list.insertBefore(item, sibling);
         else list.insertBefore(sibling, item);
         var selection = readSelection(active.card);
+        var itemId = item.getAttribute('data-sequence-id');
+        var focusDirection = target.getAttribute('data-direction') === 'up' ? 'down' : 'up';
         activate(active.chapter, active.card, { focus: false, selection: selection });
-        var movedControl = main.querySelector('[data-sequence-id="' + item.getAttribute('data-sequence-id') + '"] [data-action="move-sequence"][data-direction="' + target.getAttribute('data-direction') + '"]');
+        var movedControl = main.querySelector('[data-sequence-id="' + itemId + '"] [data-action="move-sequence"][data-direction="' + focusDirection + '"]');
         if (movedControl) movedControl.focus({ preventScroll: true });
       }
 

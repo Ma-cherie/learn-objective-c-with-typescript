@@ -52,15 +52,29 @@ test('retry does not overwrite the first-attempt result', () => {
   assert.equal(answer.attempts, 2);
 });
 
-test('multiple-answer selections are normalized without mutating the input', () => {
+test('answer selections are cloned without sorting or mutating the input', () => {
   const selected = ['b', 'a'];
   const store = createStore({ storage: memoryStorage(), storageKey: 'test', course: fixtureCourse });
 
   store.recordAnswer('q-p1', selected, true, 'properties');
 
   assert.deepEqual(selected, ['b', 'a']);
-  assert.deepEqual(store.getState().answers['q-p1'].selected, ['a', 'b']);
-  assert.deepEqual(store.getState().answers['q-p1'].currentSelected, ['a', 'b']);
+  assert.deepEqual(store.getState().answers['q-p1'].selected, ['b', 'a']);
+  assert.deepEqual(store.getState().answers['q-p1'].currentSelected, ['b', 'a']);
+});
+
+test('sequence selections preserve non-alphabetic order through persistence and reload', () => {
+  const storage = memoryStorage();
+  const selected = ['interface', 'import', 'implementation'];
+  const first = createStore({ storage, storageKey: 'test', course: fixtureCourse });
+
+  first.recordAnswer('q-p1', selected, false, 'properties');
+  selected.reverse();
+
+  assert.deepEqual(first.getState().answers['q-p1'].currentSelected, ['interface', 'import', 'implementation']);
+  const reloaded = createStore({ storage, storageKey: 'test', course: fixtureCourse });
+  assert.deepEqual(reloaded.getState().answers['q-p1'].selected, ['interface', 'import', 'implementation']);
+  assert.deepEqual(reloaded.getState().answers['q-p1'].currentSelected, ['interface', 'import', 'implementation']);
 });
 
 test('storage failure falls back to in-memory state', () => {
@@ -150,7 +164,7 @@ test('state reloads from valid persisted JSON', () => {
 
   const second = createStore({ storage, storageKey: 'test', course: fixtureCourse });
   assert.deepEqual(second.getState().viewed, ['card-1']);
-  assert.deepEqual(second.getState().answers['q-p1'].selected, ['a', 'b']);
+  assert.deepEqual(second.getState().answers['q-p1'].selected, ['b', 'a']);
   assert.equal(second.getState().answers['q-p1'].firstCorrect, true);
 });
 

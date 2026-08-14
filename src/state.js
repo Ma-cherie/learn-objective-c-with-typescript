@@ -23,8 +23,8 @@
     });
   }
 
-  function normalizeSelection(selected) {
-    return Array.isArray(selected) ? selected.slice().sort() : selected;
+  function cloneSelection(selected) {
+    return Array.isArray(selected) ? selected.slice() : selected;
   }
 
   function courseParts(course) {
@@ -149,7 +149,7 @@
     }
 
     function makeAnswer(questionId, selected, correct, topic) {
-      var normalized = normalizeSelection(selected);
+      var normalized = cloneSelection(selected);
       return {
         selected: clone(normalized),
         firstCorrect: Boolean(correct),
@@ -164,7 +164,7 @@
       var previous = state.answers[questionId];
       if (!previous) return makeAnswer(questionId, selected, correct, topic);
       return Object.assign({}, previous, {
-        currentSelected: clone(normalizeSelection(selected)),
+        currentSelected: clone(cloneSelection(selected)),
         currentCorrect: Boolean(correct),
         attempts: (Number(previous.attempts) || 1) + 1,
         topic: previous.topic || topic || getQuestionTopic(questionId),

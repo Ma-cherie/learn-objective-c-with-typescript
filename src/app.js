@@ -166,8 +166,10 @@
         if (target.getAttribute('data-direction') === 'up') list.insertBefore(item, sibling);
         else list.insertBefore(sibling, item);
         var selection = readSelection(active.card);
+        var itemId = item.getAttribute('data-sequence-id');
+        var focusDirection = target.getAttribute('data-direction') === 'up' ? 'down' : 'up';
         activate(active.chapter, active.card, { focus: false, selection: selection });
-        var movedControl = main.querySelector('[data-sequence-id="' + item.getAttribute('data-sequence-id') + '"] [data-action="move-sequence"][data-direction="' + target.getAttribute('data-direction') + '"]');
+        var movedControl = main.querySelector('[data-sequence-id="' + itemId + '"] [data-action="move-sequence"][data-direction="' + focusDirection + '"]');
         if (movedControl) movedControl.focus({ preventScroll: true });
       }
 

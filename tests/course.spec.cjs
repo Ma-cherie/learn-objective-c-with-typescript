@@ -168,3 +168,53 @@ test('keyboard completion announces feedback and preserves a wrong first attempt
   await expect(page.locator('.question-card').getByText('回答正确')).toBeVisible();
   await expect(page.getByText('首次答对 0 / 1')).toBeVisible();
 });
+
+test('fix round 1 freezes every submitted control and only re-enables it after Retry', async ({ page }) => {
+  await openQuestion(page, 'q-object-1');
+  await page.getByRole('radio', { name: '+ (NSString *)displayName;' }).check();
+  await page.getByRole('button', { name: '提交答案' }).click();
+  await expect(page.getByRole('radio', { name: '+ (NSString *)displayName;' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '重新作答' })).toBeEnabled();
+  await page.getByRole('button', { name: '重新作答' }).click();
+  await expect(page.getByRole('radio', { name: '+ (NSString *)displayName;' })).toBeEnabled();
+
+  await openQuestion(page, 'q-file-2');
+  await page.getByLabel('@interface User').selectOption('h');
+  await page.getByLabel('@implementation User').selectOption('m');
+  await page.getByRole('button', { name: '提交答案' }).click();
+  await expect(page.getByLabel('@interface User')).toBeDisabled();
+  await expect(page.getByLabel('@implementation User')).toBeDisabled();
+  await expect(page.getByRole('button', { name: '重新作答' })).toBeEnabled();
+
+  await openQuestion(page, 'q-file-4');
+  await page.getByRole('button', { name: '提交答案' }).click();
+  await expect(page.getByRole('button', { name: '将“导入 Foundation”下移' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '重新作答' })).toBeEnabled();
+});
+
+test('fix round 1 persists a non-alphabetic sequence order across reload and revisit', async ({ page }) => {
+  await openQuestion(page, 'q-file-4');
+  await page.getByRole('button', { name: '将“导入 Foundation”下移' }).click();
+  await page.getByRole('button', { name: '提交答案' }).click();
+
+  await page.reload();
+  expect(await page.locator('.sequence-options [data-sequence-id]').evaluateAll((items) => items.map((item) => item.getAttribute('data-sequence-id')))).toEqual(['interface', 'import', 'implementation']);
+  await page.goto('/learn-objective-c-with-typescript.html#card=q-object-1');
+  await page.goto('/learn-objective-c-with-typescript.html#card=q-file-4');
+  expect(await page.locator('.sequence-options [data-sequence-id]').evaluateAll((items) => items.map((item) => item.getAttribute('data-sequence-id')))).toEqual(['interface', 'import', 'implementation']);
+});
+
+test('fix round 1 keeps keyboard focus on an enabled sequence control at top and bottom boundaries', async ({ page }) => {
+  await openQuestion(page, 'q-file-4');
+
+  await page.getByRole('button', { name: '将“写 @interface”上移' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator(':focus')).toHaveAttribute('aria-label', '将“写 @interface”下移');
+  await expect(page.locator(':focus')).toBeEnabled();
+  await page.getByRole('button', { name: '将“写 @interface”下移' }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: '将“写 @interface”下移' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator(':focus')).toHaveAttribute('aria-label', '将“写 @interface”上移');
+  await expect(page.locator(':focus')).toBeEnabled();
+});
