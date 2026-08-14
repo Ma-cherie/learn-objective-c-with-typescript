@@ -5,70 +5,241 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Learn Objective-C with TypeScript</title>
   <style>:root {
-  color: #1f2937;
-  background: #f8fafc;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --paper: #f7f0e3;
+  --paper-raised: #fffdf7;
+  --ink: #102a43;
+  --muted-ink: #52616b;
+  --blue-analogy: #1c5f8a;
+  --green-success: #237a57;
+  --red-error: #b33a3a;
+  --border: #d8cdbb;
+  --radius: 14px;
+  --shadow: 0 12px 30px rgb(38 47 53 / 12%);
+  color: var(--ink);
+  background: var(--paper);
+  font-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.6;
 }
+
+* { box-sizing: border-box; }
+
+html { background: var(--paper); }
 
 body {
+  min-width: 0;
   margin: 0;
+  overflow-x: hidden;
 }
+
+button,
+select { font: inherit; }
+
+button,
+select,
+.skip-link { min-height: 44px; }
+
+button { cursor: pointer; }
+
+button:disabled { cursor: not-allowed; opacity: .48; }
+
+:focus-visible {
+  outline: 3px solid #e4862b;
+  outline-offset: 3px;
+}
+
+.skip-link {
+  position: fixed;
+  z-index: 2;
+  top: .5rem;
+  left: .5rem;
+  transform: translateY(-180%);
+  padding: .6rem .9rem;
+  border-radius: .5rem;
+  color: #fff;
+  background: var(--ink);
+}
+
+.skip-link:focus { transform: translateY(0); }
 
 .course-header,
-.course-layout {
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 1.5rem;
+.course-layout,
+.card-controls {
+  width: min(100% - 2rem, 1240px);
+  margin-inline: auto;
 }
 
-.course-subtitle {
+.course-header { padding: 2.5rem 0 1.5rem; }
+
+.course-subtitle,
+.eyebrow {
   margin: 0;
-  color: #475569;
+  color: var(--blue-analogy);
+  font-size: .78rem;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
 }
 
 .course-header h1 {
-  margin: 0.35rem 0 0;
+  max-width: 18ch;
+  margin: .25rem 0 .5rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  line-height: 1.1;
+  letter-spacing: -.06em;
 }
+
+.course-header > p:last-child { max-width: 56ch; margin: 0; color: var(--muted-ink); }
 
 .course-layout {
   display: grid;
-  grid-template-columns: minmax(10rem, 1fr) minmax(0, 3fr) minmax(10rem, 1fr);
-  gap: 1rem;
+  grid-template-columns: 280px minmax(680px, 820px) minmax(170px, 1fr);
+  align-items: start;
+  gap: 1.5rem;
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
+#course-nav { position: sticky; top: 1rem; }
+
+.chapter-list {
+  display: grid;
+  gap: .4rem;
+  margin: 0;
   padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
+  list-style: none;
 }
 
-@media (max-width: 48rem) {
-  .course-layout {
-    grid-template-columns: 1fr;
-  }
+.chapter-button {
+  display: grid;
+  grid-template-columns: 1.8rem minmax(0, 1fr) auto;
+  width: 100%;
+  min-height: 3.8rem;
+  gap: .4rem;
+  padding: .55rem .65rem;
+  border: 1px solid transparent;
+  border-radius: .75rem;
+  color: var(--ink);
+  background: transparent;
+  text-align: left;
+}
+
+.chapter-button:hover { background: #fff9ef; }
+
+.chapter-button.is-current { border-color: var(--border); background: var(--paper-raised); box-shadow: 0 3px 10px rgb(38 47 53 / 8%); }
+.chapter-number { display: grid; place-items: center; width: 1.65rem; height: 1.65rem; border-radius: 50%; color: #fff; background: var(--ink); font-size: .8rem; font-weight: 800; }
+.chapter-button small { align-self: center; color: var(--muted-ink); white-space: nowrap; }
+
+.chapter-select-label { display: none; }
+
+.lesson-card,
+.progress-card,
+.results-card {
+  min-width: 0;
+  padding: clamp(1.5rem, 4vw, 2.75rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+  box-shadow: var(--shadow);
+}
+
+.lesson-card h2,
+.progress-card h2,
+.results-card h2 { margin: .3rem 0 1rem; line-height: 1.25; }
+.lesson-card h2 { font-size: clamp(1.7rem, 3vw, 2.45rem); }
+.lesson-body { font-size: 1.08rem; }
+
+.code-example { margin-top: 1.8rem; }
+.code-example h3,
+.takeaways h3 { margin: 0 0 .55rem; font-size: 1rem; }
+pre { max-width: 100%; margin: 0; padding: 1rem; overflow-x: auto; border: 1px solid #203d56; border-radius: .75rem; color: #eaf4ff; background: #102a43; font: .87rem/1.55 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+.ts-analogy { margin-top: 1.25rem; padding: 1rem 1.1rem; border-left: 4px solid var(--blue-analogy); border-radius: 0 .7rem .7rem 0; color: #123953; background: #e9f4fa; }
+.ts-analogy p:last-child { margin: .35rem 0 0; }
+.callout { padding: .8rem 1rem; border-radius: .6rem; color: #703a15; background: #fff0da; }
+.takeaways { margin-top: 1.7rem; padding-top: 1.2rem; border-top: 1px solid var(--border); }
+.takeaways ul { margin: 0; padding-left: 1.25rem; }
+.takeaways li + li { margin-top: .5rem; }
+
+#course-progress { position: sticky; top: 1rem; }
+.progress-card { padding: 1.25rem; box-shadow: 0 5px 16px rgb(38 47 53 / 8%); }
+.progress-card h2 { font-size: 1rem; }
+.progress-card > p:last-child { margin: .5rem 0 0; color: var(--muted-ink); font-size: .92rem; }
+.progress-track { height: .6rem; overflow: hidden; border-radius: 999px; background: #e8decc; }
+.progress-track span { display: block; height: 100%; border-radius: inherit; background: var(--green-success); transition: width .2s ease; }
+.reset-button { margin-top: .8rem; padding: .25rem 0; border: 0; color: var(--muted-ink); background: transparent; font-size: .85rem; text-decoration: underline; }
+
+.card-controls { display: flex; justify-content: center; gap: .75rem; padding: 1.5rem 0 3rem; }
+.primary-button,
+.secondary-button { padding: .55rem 1rem; border-radius: .65rem; font-weight: 750; }
+.primary-button { border: 1px solid var(--ink); color: #fff; background: var(--ink); }
+.secondary-button { border: 1px solid var(--border); color: var(--ink); background: var(--paper-raised); }
+.question-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
+.hint,
+.answer-state { margin-top: 1rem; padding: .8rem 1rem; border-radius: .6rem; color: #123953; background: #e9f4fa; }
+
+dialog { width: min(100% - 2rem, 30rem); padding: 1.5rem; border: 1px solid var(--border); border-radius: var(--radius); color: var(--ink); background: var(--paper-raised); box-shadow: var(--shadow); }
+dialog::backdrop { background: rgb(16 42 67 / 38%); }
+.dialog-actions { display: flex; justify-content: flex-end; gap: .75rem; }
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+@media (max-width: 900px) {
+  .course-layout { grid-template-columns: minmax(0, 820px); gap: 1rem; }
+  #course-nav { position: static; grid-row: 1; }
+  #course-main { grid-row: 2; }
+  #course-progress { position: static; grid-row: 3; }
+  .chapter-list { display: none; }
+  .chapter-select-label { display: grid; gap: .35rem; color: var(--muted-ink); font-size: .9rem; font-weight: 700; }
+  .chapter-select-label select { width: 100%; padding: .55rem .7rem; border: 1px solid var(--border); border-radius: .65rem; color: var(--ink); background: var(--paper-raised); }
+  .progress-card { padding: 1rem 1.25rem; }
+}
+
+@media (max-width: 420px) {
+  .course-header,
+  .course-layout,
+  .card-controls { width: min(100% - 1rem, 1240px); }
+  .course-header { padding-top: 1.5rem; }
+  .course-header h1 { font-size: 2rem; }
+  .lesson-card,
+  .progress-card,
+  .results-card { padding: 1.2rem; box-shadow: none; }
+  .card-controls { justify-content: stretch; }
+  .card-controls button { flex: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
+
+@media print {
+  #course-nav, #course-progress, .card-controls, .skip-link { display: none; }
+  .course-layout { display: block; }
+  .lesson-card { border: 0; box-shadow: none; }
 }
 </style>
 </head>
 <body>
+  <a class="skip-link" href="#course-main">跳到课程内容</a>
   <header class="course-header">
     <p class="course-subtitle">用 TypeScript 学 Objective-C</p>
     <h1>Learn Objective-C with TypeScript</h1>
+    <p>从熟悉的类型、对象和集合概念出发，读懂 Objective-C 的表达方式。</p>
   </header>
   <div class="course-layout">
     <nav id="course-nav" aria-label="课程导航"></nav>
-    <main id="course-main" tabindex="-1"></main>
+    <main id="course-main"></main>
     <aside id="course-progress" aria-label="课程进度"></aside>
+  </div>
+  <div id="card-controls" class="card-controls" aria-label="课程卡片导航">
+    <button type="button" class="secondary-button" data-action="previous-card">上一张</button>
+    <button type="button" class="primary-button" data-action="next-card">下一张</button>
   </div>
   <p id="live-region" class="visually-hidden" aria-live="polite"></p>
   <dialog id="reset-dialog" aria-labelledby="reset-dialog-title">
     <h2 id="reset-dialog-title">重置学习进度</h2>
-    <form method="dialog"><button>关闭</button></form>
+    <p>这会清除本浏览器保存的浏览和作答记录。</p>
+    <div class="dialog-actions">
+      <button type="button" class="secondary-button" data-action="cancel-reset">取消</button>
+      <button type="button" class="primary-button" data-action="confirm-reset">确认重置</button>
+    </div>
   </dialog>
   <script>(function attach(root) {
   root.ObjCCourse = root.ObjCCourse || {};
@@ -548,16 +719,208 @@ body {
 </script>
   <script>(function attach(root) {
   root.ObjCCourse = root.ObjCCourse || {};
-  root.ObjCCourse.render = function render() {};
+
+  function escapeHtml(value) {
+    return String(value === undefined || value === null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function currentChapterId(state) {
+    return state && state.position ? state.position.chapterId : null;
+  }
+
+  function renderNavigation(course, state) {
+    var activeChapterId = currentChapterId(state);
+    var chapters = course && Array.isArray(course.chapters) ? course.chapters : [];
+    var options = chapters.map(function renderOption(chapter) {
+      return '<option value="' + escapeHtml(chapter.id) + '"' + (chapter.id === activeChapterId ? ' selected' : '') + '>'
+        + '第 ' + escapeHtml(chapter.number) + ' 章：' + escapeHtml(chapter.shortTitle || chapter.title) + '</option>';
+    }).join('');
+    var buttons = chapters.map(function renderChapter(chapter) {
+      var isCurrent = chapter.id === activeChapterId;
+      return '<li><button class="chapter-button' + (isCurrent ? ' is-current' : '') + '" type="button" data-action="open-chapter" data-chapter-id="' + escapeHtml(chapter.id) + '"'
+        + (isCurrent ? ' aria-current="page"' : '') + '>'
+        + '<span class="chapter-number">' + escapeHtml(chapter.number) + '</span>'
+        + '<span>第 ' + escapeHtml(chapter.number) + ' 章<br><strong>' + escapeHtml(chapter.shortTitle || chapter.title) + '</strong></span>'
+        + '<small>' + escapeHtml(chapter.minutes) + ' 分钟</small>'
+        + '</button></li>';
+    }).join('');
+
+    return '<label class="chapter-select-label"><span>课程章节</span><select data-action="open-chapter">' + options + '</select></label>'
+      + '<ol class="chapter-list">' + buttons + '</ol>';
+  }
+
+  function renderTakeaways(card) {
+    var items = [
+      card.body,
+      card.callout || '用 TypeScript 的熟悉概念建立直觉，再回到 Objective-C 的原生语义。',
+    ].filter(Boolean);
+    return '<section class="takeaways" aria-labelledby="takeaways-title"><h3 id="takeaways-title">带走这几点</h3><ul>'
+      + items.map(function renderItem(item) { return '<li>' + escapeHtml(item) + '</li>'; }).join('')
+      + '</ul></section>';
+  }
+
+  function renderQuestion(card, answerState) {
+    var answerNote = answerState ? '<p class="answer-state">这道题已有学习记录；作答交互将在下一步课程中启用。</p>' : '';
+    return '<article class="lesson-card question-card" data-card-id="' + escapeHtml(card.id) + '">'
+      + '<p class="eyebrow">练习</p><h2 id="card-title" tabindex="-1">' + escapeHtml(card.prompt) + '</h2>'
+      + '<p class="question-intro">先判断你的答案，再展开提示回顾关键概念。</p>'
+      + '<div class="question-actions"><button type="button" class="secondary-button" data-action="show-hint">显示提示</button>'
+      + '<button type="button" class="primary-button" data-action="submit-answer" disabled aria-disabled="true">提交答案</button></div>'
+      + '<p class="hint" hidden>' + escapeHtml(card.hint || '') + '</p>' + answerNote
+      + '</article>';
+  }
+
+  function renderCard(card, answerState) {
+    if (!card) return '<article class="lesson-card"><h2 id="card-title" tabindex="-1">课程内容暂不可用</h2></article>';
+    if (card.kind === 'question') return renderQuestion(card, answerState);
+    var code = card.code ? '<section class="code-example" aria-labelledby="code-title"><h3 id="code-title">Objective-C 示例</h3><pre><code>' + escapeHtml(card.code) + '</code></pre></section>' : '';
+    var analogy = card.tsAnalogy ? '<aside class="ts-analogy"><p class="eyebrow">TypeScript 对照</p><p>' + escapeHtml(card.tsAnalogy) + '</p></aside>' : '';
+    var callout = card.callout ? '<p class="callout" role="note">' + escapeHtml(card.callout) + '</p>' : '';
+    return '<article class="lesson-card" data-card-id="' + escapeHtml(card.id) + '">'
+      + '<p class="eyebrow">概念课</p><h2 id="card-title" tabindex="-1">' + escapeHtml(card.title) + '</h2>'
+      + '<p class="lesson-body">' + escapeHtml(card.body) + '</p>' + code + analogy + callout + renderTakeaways(card)
+      + '</article>';
+  }
+
+  function renderProgress(progress) {
+    var viewed = progress && Number.isFinite(progress.viewed) ? progress.viewed : 0;
+    var total = progress && Number.isFinite(progress.totalCards) ? progress.totalCards : 0;
+    var percent = progress && Number.isFinite(progress.percent) ? progress.percent : 0;
+    return '<section class="progress-card" aria-labelledby="progress-title"><p class="eyebrow">学习进度</p><h2 id="progress-title">已浏览 ' + viewed + ' / ' + total + '</h2>'
+      + '<div class="progress-track" role="progressbar" aria-label="课程浏览进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + percent + '"><span style="width: ' + percent + '%"></span></div>'
+      + '<p>' + percent + '% 已完成浏览</p><button type="button" class="reset-button" data-action="open-reset">重置进度</button></section>';
+  }
+
+  function renderResults(progress, mastery) {
+    var answered = progress && progress.answered ? progress.answered : 0;
+    var rows = (mastery || []).map(function renderMastery(item) {
+      return '<li>' + escapeHtml(item.topic) + '：' + escapeHtml(item.correct) + '/' + escapeHtml(item.answered) + '</li>';
+    }).join('');
+    return '<section class="results-card" aria-labelledby="results-title"><h2 id="results-title">学习报告</h2><p>已作答 ' + answered + ' 题。</p><ul>' + rows + '</ul></section>';
+  }
+
+  root.ObjCCourse.render = {
+    renderNavigation: renderNavigation,
+    renderCard: renderCard,
+    renderProgress: renderProgress,
+    renderResults: renderResults,
+  };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 </script>
   <script>(function attach(root) {
   root.ObjCCourse = root.ObjCCourse || {};
 
+  function findChapter(course, chapterId) {
+    return course.chapters.find(function matches(chapter) { return chapter.id === chapterId; }) || course.chapters[0];
+  }
+
+  function cardLocation(course, cardId) {
+    for (var chapterIndex = 0; chapterIndex < course.chapters.length; chapterIndex += 1) {
+      var cards = course.chapters[chapterIndex].cards;
+      for (var cardIndex = 0; cardIndex < cards.length; cardIndex += 1) {
+        if (cards[cardIndex].id === cardId) return { chapterIndex: chapterIndex, cardIndex: cardIndex };
+      }
+    }
+    return null;
+  }
+
+  function adjacentCard(course, state, direction) {
+    var location = cardLocation(course, state.position.cardId);
+    if (!location) return null;
+    var chapter = course.chapters[location.chapterIndex];
+    var inChapter = chapter.cards[location.cardIndex + direction];
+    if (inChapter) return { chapter: chapter, card: inChapter };
+    var adjacentChapter = course.chapters[location.chapterIndex + direction];
+    if (!adjacentChapter || !adjacentChapter.cards.length) return null;
+    return { chapter: adjacentChapter, card: adjacentChapter.cards[direction > 0 ? 0 : adjacentChapter.cards.length - 1] };
+  }
+
+  function normalizedPosition(course, position) {
+    var chapter = findChapter(course, position && position.chapterId);
+    var card = chapter.cards.find(function matches(candidate) { return candidate.id === (position && position.cardId); }) || chapter.cards[0];
+    return { chapter: chapter, card: card };
+  }
+
   root.ObjCCourse.app = {
     start: function start() {
-      return root.ObjCCourse.createInitialState();
-    }
+      var course = root.ObjCCourse.course;
+      var store = root.ObjCCourse.state.createStore({ course: course });
+      var nav = root.document.getElementById('course-nav');
+      var main = root.document.getElementById('course-main');
+      var progress = root.document.getElementById('course-progress');
+      var liveRegion = root.document.getElementById('live-region');
+      var resetDialog = root.document.getElementById('reset-dialog');
+      var revealedHints = {};
+
+      function activate(chapter, card, options) {
+        options = options || {};
+        store.setPosition(chapter.id, card.id);
+        store.markViewed(card.id);
+        var state = store.getState();
+        nav.innerHTML = root.ObjCCourse.render.renderNavigation(course, state);
+        main.innerHTML = root.ObjCCourse.render.renderCard(card, state.answers[card.id]);
+        progress.innerHTML = root.ObjCCourse.render.renderProgress(store.getProgress());
+        var controls = root.document.getElementById('card-controls');
+        var previous = adjacentCard(course, state, -1);
+        var next = adjacentCard(course, state, 1);
+        if (controls) {
+          controls.querySelector('[data-action="previous-card"]').disabled = !previous;
+          controls.querySelector('[data-action="next-card"]').disabled = !next;
+        }
+        var hint = main.querySelector('.hint');
+        if (hint && revealedHints[card.id]) hint.hidden = false;
+        liveRegion.textContent = '已打开第 ' + chapter.number + ' 章：' + (card.title || '练习') + '。';
+        if (options.focus !== false) main.querySelector('#card-title').focus({ preventScroll: true });
+      }
+
+      function current() {
+        return normalizedPosition(course, store.getState().position);
+      }
+
+      function openChapter(chapterId) {
+        var chapter = findChapter(course, chapterId);
+        activate(chapter, chapter.cards[0]);
+      }
+
+      root.document.addEventListener('click', function onAction(event) {
+        var actionTarget = event.target.closest('[data-action]');
+        if (!actionTarget) return;
+        var action = actionTarget.getAttribute('data-action');
+        var active = current();
+        if (action === 'open-chapter') openChapter(actionTarget.getAttribute('data-chapter-id'));
+        if (action === 'previous-card' || action === 'next-card') {
+          var target = adjacentCard(course, store.getState(), action === 'previous-card' ? -1 : 1);
+          if (target) activate(target.chapter, target.card);
+        }
+        if (action === 'show-hint') {
+          revealedHints[active.card.id] = true;
+          var hint = main.querySelector('.hint');
+          if (hint) hint.hidden = false;
+        }
+        if (action === 'open-reset' && resetDialog) resetDialog.showModal();
+        if (action === 'cancel-reset' && resetDialog) resetDialog.close();
+        if (action === 'confirm-reset') {
+          store.reset();
+          if (resetDialog) resetDialog.close();
+          var fresh = normalizedPosition(course, store.getState().position);
+          activate(fresh.chapter, fresh.card);
+          liveRegion.textContent = '学习进度已重置。';
+        }
+      });
+
+      root.document.addEventListener('change', function onChange(event) {
+        if (event.target.matches('[data-action="open-chapter"]')) openChapter(event.target.value);
+      });
+
+      var restored = normalizedPosition(course, store.getState().position);
+      activate(restored.chapter, restored.card);
+      return store;
+    },
   };
 
   if (root.document) {

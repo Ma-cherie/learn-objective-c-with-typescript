@@ -7,19 +7,29 @@
   <style>{{STYLES}}</style>
 </head>
 <body>
+  <a class="skip-link" href="#course-main">跳到课程内容</a>
   <header class="course-header">
     <p class="course-subtitle">用 TypeScript 学 Objective-C</p>
     <h1>Learn Objective-C with TypeScript</h1>
+    <p>从熟悉的类型、对象和集合概念出发，读懂 Objective-C 的表达方式。</p>
   </header>
   <div class="course-layout">
     <nav id="course-nav" aria-label="课程导航"></nav>
-    <main id="course-main" tabindex="-1"></main>
+    <main id="course-main"></main>
     <aside id="course-progress" aria-label="课程进度"></aside>
+  </div>
+  <div id="card-controls" class="card-controls" aria-label="课程卡片导航">
+    <button type="button" class="secondary-button" data-action="previous-card">上一张</button>
+    <button type="button" class="primary-button" data-action="next-card">下一张</button>
   </div>
   <p id="live-region" class="visually-hidden" aria-live="polite"></p>
   <dialog id="reset-dialog" aria-labelledby="reset-dialog-title">
     <h2 id="reset-dialog-title">重置学习进度</h2>
-    <form method="dialog"><button>关闭</button></form>
+    <p>这会清除本浏览器保存的浏览和作答记录。</p>
+    <div class="dialog-actions">
+      <button type="button" class="secondary-button" data-action="cancel-reset">取消</button>
+      <button type="button" class="primary-button" data-action="confirm-reset">确认重置</button>
+    </div>
   </dialog>
   <script>{{COURSE_DATA}}</script>
   <script>{{STATE}}</script>
