@@ -28,3 +28,14 @@ test('keeps the course page within a 390px viewport', async ({ page }) => {
   }));
   expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth);
 });
+
+test('keeps the course page within a 901px viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 901, height: 844 });
+  await page.goto('/learn-objective-c-with-typescript.html');
+
+  const dimensions = await page.evaluate(() => ({
+    clientWidth: document.documentElement.clientWidth,
+    scrollWidth: document.documentElement.scrollWidth,
+  }));
+  expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth);
+});

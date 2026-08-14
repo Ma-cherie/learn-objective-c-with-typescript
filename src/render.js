@@ -78,7 +78,7 @@
   }
 
   function renderResults(progress, mastery) {
-    var answered = progress && progress.answered ? progress.answered : 0;
+    var answered = progress && Number.isFinite(progress.answered) ? progress.answered : 0;
     var rows = (mastery || []).map(function renderMastery(item) {
       return '<li>' + escapeHtml(item.topic) + '：' + escapeHtml(item.correct) + '/' + escapeHtml(item.answered) + '</li>';
     }).join('');
