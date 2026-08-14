@@ -31,7 +31,8 @@ body {
 }
 
 button,
-select { font: inherit; }
+select,
+input { font: inherit; }
 
 button,
 select,
@@ -173,6 +174,30 @@ pre { max-width: 100%; margin: 0; padding: 1rem; overflow-x: auto; border: 1px s
 .question-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
 .hint,
 .answer-state { margin-top: 1rem; padding: .8rem 1rem; border-radius: .6rem; color: #123953; background: #e9f4fa; }
+.question-options,
+.match-options,
+.sequence-options { display: grid; gap: .7rem; margin: 1.5rem 0 0; padding: 0; border: 0; }
+.answer-option,
+.match-row,
+.sequence-options li { display: flex; align-items: center; gap: .75rem; min-width: 0; padding: .75rem .9rem; border: 1px solid var(--border); border-radius: .7rem; background: #fff9ef; }
+.answer-option { cursor: pointer; }
+.answer-option input { flex: 0 0 auto; width: 1.15rem; height: 1.15rem; accent-color: var(--blue-analogy); }
+.answer-option span,
+.match-row > span,
+.sequence-options li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.match-row { justify-content: space-between; }
+.match-row select { width: min(100%, 17rem); padding: .45rem .65rem; border: 1px solid var(--border); border-radius: .5rem; color: var(--ink); background: var(--paper-raised); }
+.sequence-options { list-style-position: inside; padding-left: 0; }
+.sequence-options li { justify-content: space-between; }
+.sequence-actions { display: flex; flex: 0 0 auto; gap: .45rem; }
+.sequence-actions button { min-height: 36px; padding: .35rem .6rem; }
+.answer-feedback { margin-top: 1rem; padding: 1rem; border: 2px solid var(--border); border-radius: .7rem; background: #fff9ef; }
+.answer-feedback.is-correct { border-color: var(--green-success); }
+.answer-feedback.is-incorrect { border-color: var(--red-error); }
+.answer-feedback p { margin: .5rem 0; }
+.answer-status { font-weight: 800; }
+.option-feedback { margin: .75rem 0; padding-left: 1.2rem; }
+.progress-score { color: var(--ink) !important; font-weight: 750; }
 
 dialog { width: min(100% - 2rem, 30rem); padding: 1.5rem; border: 1px solid var(--border); border-radius: var(--radius); color: var(--ink); background: var(--paper-raised); box-shadow: var(--shadow); }
 dialog::backdrop { background: rgb(16 42 67 / 38%); }
@@ -202,6 +227,11 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
   .results-card { padding: 1.2rem; box-shadow: none; }
   .card-controls { justify-content: stretch; }
   .card-controls button { flex: 1; }
+  .match-row,
+  .sequence-options li { align-items: stretch; flex-direction: column; }
+  .match-row select { width: 100%; }
+  .sequence-actions { width: 100%; }
+  .sequence-actions button { flex: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -763,20 +793,136 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
       + '</ul></section>';
   }
 
-  function renderQuestion(card, answerState) {
-    var answerNote = answerState ? '<p class="answer-state">这道题已有学习记录；作答交互将在下一步课程中启用。</p>' : '';
+  function selectedValues(selected) {
+    return Array.isArray(selected) ? selected.slice() : (selected ? [selected] : []);
+  }
+
+  function isCorrect(card, selected) {
+    var answer = card && card.answer;
+    if (Array.isArray(answer)) {
+      if (!Array.isArray(selected) || answer.length !== selected.length) return false;
+      var expected = answer.slice();
+      var actual = selected.slice();
+      if (card.questionType !== 'sequence') {
+        expected.sort();
+        actual.sort();
+      }
+      return expected.every(function sameValue(value, index) { return value === actual[index]; });
+    }
+    return answer === selected;
+  }
+
+  function optionById(options, id) {
+    return (options || []).find(function matches(option) { return option.id === id; });
+  }
+
+  function renderChoiceControl(card, selected) {
+    var isMultiple = card.questionType === 'multiple';
+    var values = selectedValues(selected);
+    return '<fieldset class="question-options"><legend class="visually-hidden">' + escapeHtml(card.prompt) + '</legend>'
+      + (card.options || []).map(function renderOption(option) {
+        var controlId = 'answer-' + card.id + '-' + option.id;
+        var checked = values.indexOf(option.id) !== -1;
+        return '<label class="answer-option" for="' + escapeHtml(controlId) + '"><input id="' + escapeHtml(controlId) + '" type="' + (isMultiple ? 'checkbox' : 'radio') + '" name="answer-' + escapeHtml(card.id) + '" value="' + escapeHtml(option.id) + '"' + (checked ? ' checked' : '') + '><span>' + escapeHtml(option.label) + '</span></label>';
+      }).join('') + '</fieldset>';
+  }
+
+  function renderMatchControl(card, selected) {
+    var values = selectedValues(selected);
+    return '<div class="match-options">' + (card.items || []).map(function renderItem(item) {
+      var selectedPair = values.find(function mapsItem(pair) { return pair.indexOf(item.id + ':') === 0; });
+      var selectedChoiceId = selectedPair ? selectedPair.slice(item.id.length + 1) : '';
+      var controlId = 'answer-' + card.id + '-' + item.id;
+      return '<label class="match-row" for="' + escapeHtml(controlId) + '"><span>' + escapeHtml(item.label) + '</span><select id="' + escapeHtml(controlId) + '" data-match-left="' + escapeHtml(item.id) + '" aria-label="' + escapeHtml(item.label) + '"><option value="">请选择</option>'
+        + (card.choices || []).map(function renderChoice(choice) { return '<option value="' + escapeHtml(choice.id) + '"' + (choice.id === selectedChoiceId ? ' selected' : '') + '>' + escapeHtml(choice.label) + '</option>'; }).join('')
+        + '</select></label>';
+    }).join('') + '</div>';
+  }
+
+  function renderSequenceControl(card, selected) {
+    var values = selectedValues(selected);
+    var order = values.length === (card.items || []).length ? values : (card.items || []).map(function itemId(item) { return item.id; });
+    return '<ol class="sequence-options" data-sequence>' + order.map(function renderSequenceItem(itemId, index) {
+      var item = optionById(card.items, itemId);
+      if (!item) return '';
+      return '<li data-sequence-id="' + escapeHtml(item.id) + '"><span>' + escapeHtml(item.label) + '</span><span class="sequence-actions"><button type="button" class="secondary-button" data-action="move-sequence" data-direction="up"' + (index === 0 ? ' disabled' : '') + ' aria-label="将“' + escapeHtml(item.label) + '”上移">上移</button><button type="button" class="secondary-button" data-action="move-sequence" data-direction="down"' + (index === order.length - 1 ? ' disabled' : '') + ' aria-label="将“' + escapeHtml(item.label) + '”下移">下移</button></span></li>';
+    }).join('') + '</ol>';
+  }
+
+  function renderQuestionControls(card, selected) {
+    if (card.questionType === 'match') return renderMatchControl(card, selected);
+    if (card.questionType === 'sequence') return renderSequenceControl(card, selected);
+    return renderChoiceControl(card, selected);
+  }
+
+  function feedbackForSelection(card, selected) {
+    var values = selectedValues(selected);
+    if (card.questionType === 'match') {
+      return values.map(function feedbackForPair(pair) {
+        var pieces = pair.split(':');
+        var item = optionById(card.items, pieces[0]);
+        var choice = optionById(card.choices, pieces[1]);
+        return (item ? item.feedback : '') + (choice ? ' ' + choice.feedback : '');
+      }).filter(Boolean);
+    }
+    var candidates = card.questionType === 'sequence' ? card.items : card.options;
+    return values.map(function feedbackForValue(value) {
+      var candidate = optionById(candidates, value);
+      return candidate ? candidate.feedback : '';
+    }).filter(Boolean);
+  }
+
+  function correctAnswerSummary(card) {
+    var answer = selectedValues(card.answer);
+    if (card.questionType === 'match') {
+      return answer.map(function describePair(pair) {
+        var pieces = pair.split(':');
+        var item = optionById(card.items, pieces[0]);
+        var choice = optionById(card.choices, pieces[1]);
+        return (item ? item.label : pieces[0]) + ' → ' + (choice ? choice.label : pieces[1]);
+      }).join('；');
+    }
+    var candidates = card.questionType === 'sequence' ? card.items : card.options;
+    return answer.map(function describeValue(value) {
+      var candidate = optionById(candidates, value);
+      return candidate ? candidate.label : value;
+    }).join('；');
+  }
+
+  function renderFeedback(card, answerState) {
+    if (!answerState) return '';
+    var correct = answerState.currentCorrect === true;
+    var selectedFeedback = feedbackForSelection(card, answerState.currentSelected).map(function renderFeedbackItem(item) { return '<li>' + escapeHtml(item) + '</li>'; }).join('');
+    return '<section class="answer-feedback ' + (correct ? 'is-correct' : 'is-incorrect') + '" data-feedback tabindex="-1" role="status"><p class="answer-status"><span aria-hidden="true">' + (correct ? '✓' : '✗') + '</span> ' + (correct ? '回答正确' : '回答不正确') + '</p>'
+      + (selectedFeedback ? '<ul class="option-feedback">' + selectedFeedback + '</ul>' : '')
+      + '<p>' + escapeHtml(card.explanation || '') + '</p><p><strong>正确答案：</strong>' + escapeHtml(correctAnswerSummary(card)) + '</p>'
+      + '<button type="button" class="secondary-button" data-action="retry-answer">重新作答</button></section>';
+  }
+
+  function isCompleteSelection(card, selected) {
+    if (card.questionType === 'match') return selectedValues(selected).length === (card.items || []).length;
+    if (card.questionType === 'sequence') return true;
+    return selectedValues(selected).length > 0;
+  }
+
+  function renderQuestion(card, answerState, options) {
+    options = options || {};
+    var selected = options.selected !== undefined ? options.selected : (answerState ? answerState.currentSelected : null);
+    var showingFeedback = answerState && !options.retrying;
+    var complete = isCompleteSelection(card, selected);
     return '<article class="lesson-card question-card" data-card-id="' + escapeHtml(card.id) + '">'
       + '<p class="eyebrow">练习</p><h2 id="card-title" tabindex="-1">' + escapeHtml(card.prompt) + '</h2>'
       + '<p class="question-intro">先判断你的答案，再展开提示回顾关键概念。</p>'
+      + renderQuestionControls(card, selected)
       + '<div class="question-actions"><button type="button" class="secondary-button" data-action="show-hint">显示提示</button>'
-      + '<button type="button" class="primary-button" data-action="submit-answer" disabled aria-disabled="true">提交答案</button></div>'
-      + '<p class="hint" hidden>' + escapeHtml(card.hint || '') + '</p>' + answerNote
+      + (showingFeedback ? '' : '<button type="button" class="primary-button" data-action="submit-answer"' + (complete ? '' : ' disabled aria-disabled="true"') + '>提交答案</button>') + '</div>'
+      + '<p class="hint" hidden>' + escapeHtml(card.hint || '') + '</p>' + (showingFeedback ? renderFeedback(card, answerState) : '')
       + '</article>';
   }
 
-  function renderCard(card, answerState) {
+  function renderCard(card, answerState, options) {
     if (!card) return '<article class="lesson-card"><h2 id="card-title" tabindex="-1">课程内容暂不可用</h2></article>';
-    if (card.kind === 'question') return renderQuestion(card, answerState);
+    if (card.kind === 'question') return renderQuestion(card, answerState, options);
     var code = card.code ? '<section class="code-example" aria-labelledby="code-title"><h3 id="code-title">Objective-C 示例</h3><pre><code>' + escapeHtml(card.code) + '</code></pre></section>' : '';
     var analogy = card.tsAnalogy ? '<aside class="ts-analogy"><p class="eyebrow">TypeScript 对照</p><p>' + escapeHtml(card.tsAnalogy) + '</p></aside>' : '';
     var callout = card.callout ? '<p class="callout" role="note">' + escapeHtml(card.callout) + '</p>' : '';
@@ -790,9 +936,11 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
     var viewed = progress && Number.isFinite(progress.viewed) ? progress.viewed : 0;
     var total = progress && Number.isFinite(progress.totalCards) ? progress.totalCards : 0;
     var percent = progress && Number.isFinite(progress.percent) ? progress.percent : 0;
+    var answered = progress && Number.isFinite(progress.answered) ? progress.answered : 0;
+    var firstAttemptCorrect = progress && Number.isFinite(progress.firstAttemptCorrect) ? progress.firstAttemptCorrect : 0;
     return '<section class="progress-card" aria-labelledby="progress-title"><p class="eyebrow">学习进度</p><h2 id="progress-title">已浏览 ' + viewed + ' / ' + total + '</h2>'
       + '<div class="progress-track" role="progressbar" aria-label="课程浏览进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + percent + '"><span style="width: ' + percent + '%"></span></div>'
-      + '<p>' + percent + '% 已完成浏览</p><button type="button" class="reset-button" data-action="open-reset">重置进度</button></section>';
+      + '<p>' + percent + '% 已完成浏览</p><p class="progress-score">首次答对 ' + firstAttemptCorrect + ' / ' + answered + '</p><button type="button" class="reset-button" data-action="open-reset">重置进度</button></section>';
   }
 
   function renderResults(progress, mastery) {
@@ -808,6 +956,7 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
     renderCard: renderCard,
     renderProgress: renderProgress,
     renderResults: renderResults,
+    isCorrect: isCorrect,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 </script>
@@ -845,6 +994,25 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
     return { chapter: chapter, card: card };
   }
 
+  function positionForCard(course, cardId) {
+    var location = cardLocation(course, cardId);
+    if (!location) return null;
+    return {
+      chapter: course.chapters[location.chapterIndex],
+      card: course.chapters[location.chapterIndex].cards[location.cardIndex],
+    };
+  }
+
+  function cardIdFromHash(location) {
+    var match = location && typeof location.hash === 'string' && location.hash.match(/^#card=([^&]+)$/);
+    if (!match) return null;
+    try {
+      return decodeURIComponent(match[1]);
+    } catch (error) {
+      return null;
+    }
+  }
+
   root.ObjCCourse.app = {
     start: function start() {
       var course = root.ObjCCourse.course;
@@ -855,6 +1023,8 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
       var liveRegion = root.document.getElementById('live-region');
       var resetDialog = root.document.getElementById('reset-dialog');
       var revealedHints = {};
+      var drafts = {};
+      var retrying = {};
 
       function activate(chapter, card, options) {
         options = options || {};
@@ -862,7 +1032,12 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
         store.markViewed(card.id);
         var state = store.getState();
         nav.innerHTML = root.ObjCCourse.render.renderNavigation(course, state);
-        main.innerHTML = root.ObjCCourse.render.renderCard(card, state.answers[card.id]);
+        if (options.selection !== undefined) drafts[card.id] = options.selection;
+        var questionOptions = {
+          selected: Object.prototype.hasOwnProperty.call(drafts, card.id) ? drafts[card.id] : undefined,
+          retrying: retrying[card.id] === true,
+        };
+        main.innerHTML = root.ObjCCourse.render.renderCard(card, state.answers[card.id], questionOptions);
         progress.innerHTML = root.ObjCCourse.render.renderProgress(store.getProgress());
         var controls = root.document.getElementById('card-controls');
         var previous = adjacentCard(course, state, -1);
@@ -873,8 +1048,15 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
         }
         var hint = main.querySelector('.hint');
         if (hint && revealedHints[card.id]) hint.hidden = false;
-        liveRegion.textContent = '已打开第 ' + chapter.number + ' 章：' + (card.title || '练习') + '。';
-        if (options.focus !== false) main.querySelector('#card-title').focus({ preventScroll: true });
+        if (options.updateHash !== false && root.history && root.location.hash !== '#card=' + encodeURIComponent(card.id)) {
+          root.history.replaceState(null, '', '#card=' + encodeURIComponent(card.id));
+        }
+        if (options.announcement) liveRegion.textContent = options.announcement;
+        else liveRegion.textContent = '已打开第 ' + chapter.number + ' 章：' + (card.title || '练习') + '。';
+        if (options.focus === 'feedback') {
+          var feedback = main.querySelector('[data-feedback]');
+          if (feedback) feedback.focus({ preventScroll: true });
+        } else if (options.focus !== false) main.querySelector('#card-title').focus({ preventScroll: true });
       }
 
       function current() {
@@ -884,6 +1066,71 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
       function openChapter(chapterId) {
         var chapter = findChapter(course, chapterId);
         activate(chapter, chapter.cards[0]);
+      }
+
+      function readSelection(card) {
+        if (!card || card.kind !== 'question') return null;
+        if (card.questionType === 'sequence') {
+          return Array.from(main.querySelectorAll('[data-sequence-id]')).map(function sequenceId(item) { return item.getAttribute('data-sequence-id'); });
+        }
+        if (card.questionType === 'match') {
+          return Array.from(main.querySelectorAll('[data-match-left]')).map(function selectedMatch(select) {
+            return select.value ? select.getAttribute('data-match-left') + ':' + select.value : null;
+          }).filter(Boolean);
+        }
+        var checked = Array.from(main.querySelectorAll('input[name="answer-' + card.id + '"]:checked')).map(function inputValue(input) { return input.value; });
+        return card.questionType === 'multiple' ? checked : (checked[0] || null);
+      }
+
+      function selectionIsComplete(card, selected) {
+        if (card.questionType === 'sequence') return Array.isArray(selected) && selected.length === card.items.length;
+        if (card.questionType === 'match') return Array.isArray(selected) && selected.length === card.items.length;
+        return card.questionType === 'multiple' ? Array.isArray(selected) && selected.length > 0 : Boolean(selected);
+      }
+
+      function updateSubmitState(card) {
+        var submit = main.querySelector('[data-action="submit-answer"]');
+        if (!submit) return;
+        var complete = selectionIsComplete(card, readSelection(card));
+        submit.disabled = !complete;
+        submit.setAttribute('aria-disabled', complete ? 'false' : 'true');
+      }
+
+      function submitAnswer(active) {
+        var selected = readSelection(active.card);
+        if (!selectionIsComplete(active.card, selected)) return;
+        var correct = root.ObjCCourse.render.isCorrect(active.card, selected);
+        var answer = store.getState().answers[active.card.id];
+        if (answer) store.retryAnswer(active.card.id, selected, correct);
+        else store.recordAnswer(active.card.id, selected, correct, active.card.topic);
+        drafts[active.card.id] = selected;
+        retrying[active.card.id] = false;
+        activate(active.chapter, active.card, {
+          focus: 'feedback',
+          announcement: correct ? '回答正确。' : '回答不正确。请阅读反馈后重新作答。',
+        });
+      }
+
+      function retryAnswer(active) {
+        retrying[active.card.id] = true;
+        drafts[active.card.id] = [];
+        activate(active.chapter, active.card, { focus: false, announcement: '请重新作答。' });
+        var firstControl = main.querySelector('input, select, [data-action="move-sequence"]');
+        if (firstControl) firstControl.focus({ preventScroll: true });
+      }
+
+      function moveSequence(active, target) {
+        var item = target.closest('[data-sequence-id]');
+        var list = item && item.parentElement;
+        if (!item || !list) return;
+        var sibling = target.getAttribute('data-direction') === 'up' ? item.previousElementSibling : item.nextElementSibling;
+        if (!sibling) return;
+        if (target.getAttribute('data-direction') === 'up') list.insertBefore(item, sibling);
+        else list.insertBefore(sibling, item);
+        var selection = readSelection(active.card);
+        activate(active.chapter, active.card, { focus: false, selection: selection });
+        var movedControl = main.querySelector('[data-sequence-id="' + item.getAttribute('data-sequence-id') + '"] [data-action="move-sequence"][data-direction="' + target.getAttribute('data-direction') + '"]');
+        if (movedControl) movedControl.focus({ preventScroll: true });
       }
 
       root.document.addEventListener('click', function onAction(event) {
@@ -901,6 +1148,9 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
           var hint = main.querySelector('.hint');
           if (hint) hint.hidden = false;
         }
+        if (action === 'submit-answer') submitAnswer(active);
+        if (action === 'retry-answer') retryAnswer(active);
+        if (action === 'move-sequence') moveSequence(active, actionTarget);
         if (action === 'open-reset' && resetDialog) resetDialog.showModal();
         if (action === 'cancel-reset' && resetDialog) resetDialog.close();
         if (action === 'confirm-reset') {
@@ -914,9 +1164,17 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
 
       root.document.addEventListener('change', function onChange(event) {
         if (event.target.matches('[data-action="open-chapter"]')) openChapter(event.target.value);
+        var active = current();
+        if (active.card.kind === 'question' && event.target.closest('.question-card')) updateSubmitState(active.card);
       });
 
-      var restored = normalizedPosition(course, store.getState().position);
+      root.addEventListener('hashchange', function onHashChange() {
+        var requested = positionForCard(course, cardIdFromHash(root.location));
+        if (requested) activate(requested.chapter, requested.card, { updateHash: false });
+      });
+
+      var requested = positionForCard(course, cardIdFromHash(root.location));
+      var restored = requested || normalizedPosition(course, store.getState().position);
       activate(restored.chapter, restored.card);
       return store;
     },

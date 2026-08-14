@@ -32,6 +32,25 @@
     return { chapter: chapter, card: card };
   }
 
+  function positionForCard(course, cardId) {
+    var location = cardLocation(course, cardId);
+    if (!location) return null;
+    return {
+      chapter: course.chapters[location.chapterIndex],
+      card: course.chapters[location.chapterIndex].cards[location.cardIndex],
+    };
+  }
+
+  function cardIdFromHash(location) {
+    var match = location && typeof location.hash === 'string' && location.hash.match(/^#card=([^&]+)$/);
+    if (!match) return null;
+    try {
+      return decodeURIComponent(match[1]);
+    } catch (error) {
+      return null;
+    }
+  }
+
   root.ObjCCourse.app = {
     start: function start() {
       var course = root.ObjCCourse.course;
@@ -42,6 +61,8 @@
       var liveRegion = root.document.getElementById('live-region');
       var resetDialog = root.document.getElementById('reset-dialog');
       var revealedHints = {};
+      var drafts = {};
+      var retrying = {};
 
       function activate(chapter, card, options) {
         options = options || {};
@@ -49,7 +70,12 @@
         store.markViewed(card.id);
         var state = store.getState();
         nav.innerHTML = root.ObjCCourse.render.renderNavigation(course, state);
-        main.innerHTML = root.ObjCCourse.render.renderCard(card, state.answers[card.id]);
+        if (options.selection !== undefined) drafts[card.id] = options.selection;
+        var questionOptions = {
+          selected: Object.prototype.hasOwnProperty.call(drafts, card.id) ? drafts[card.id] : undefined,
+          retrying: retrying[card.id] === true,
+        };
+        main.innerHTML = root.ObjCCourse.render.renderCard(card, state.answers[card.id], questionOptions);
         progress.innerHTML = root.ObjCCourse.render.renderProgress(store.getProgress());
         var controls = root.document.getElementById('card-controls');
         var previous = adjacentCard(course, state, -1);
@@ -60,8 +86,15 @@
         }
         var hint = main.querySelector('.hint');
         if (hint && revealedHints[card.id]) hint.hidden = false;
-        liveRegion.textContent = '已打开第 ' + chapter.number + ' 章：' + (card.title || '练习') + '。';
-        if (options.focus !== false) main.querySelector('#card-title').focus({ preventScroll: true });
+        if (options.updateHash !== false && root.history && root.location.hash !== '#card=' + encodeURIComponent(card.id)) {
+          root.history.replaceState(null, '', '#card=' + encodeURIComponent(card.id));
+        }
+        if (options.announcement) liveRegion.textContent = options.announcement;
+        else liveRegion.textContent = '已打开第 ' + chapter.number + ' 章：' + (card.title || '练习') + '。';
+        if (options.focus === 'feedback') {
+          var feedback = main.querySelector('[data-feedback]');
+          if (feedback) feedback.focus({ preventScroll: true });
+        } else if (options.focus !== false) main.querySelector('#card-title').focus({ preventScroll: true });
       }
 
       function current() {
@@ -71,6 +104,71 @@
       function openChapter(chapterId) {
         var chapter = findChapter(course, chapterId);
         activate(chapter, chapter.cards[0]);
+      }
+
+      function readSelection(card) {
+        if (!card || card.kind !== 'question') return null;
+        if (card.questionType === 'sequence') {
+          return Array.from(main.querySelectorAll('[data-sequence-id]')).map(function sequenceId(item) { return item.getAttribute('data-sequence-id'); });
+        }
+        if (card.questionType === 'match') {
+          return Array.from(main.querySelectorAll('[data-match-left]')).map(function selectedMatch(select) {
+            return select.value ? select.getAttribute('data-match-left') + ':' + select.value : null;
+          }).filter(Boolean);
+        }
+        var checked = Array.from(main.querySelectorAll('input[name="answer-' + card.id + '"]:checked')).map(function inputValue(input) { return input.value; });
+        return card.questionType === 'multiple' ? checked : (checked[0] || null);
+      }
+
+      function selectionIsComplete(card, selected) {
+        if (card.questionType === 'sequence') return Array.isArray(selected) && selected.length === card.items.length;
+        if (card.questionType === 'match') return Array.isArray(selected) && selected.length === card.items.length;
+        return card.questionType === 'multiple' ? Array.isArray(selected) && selected.length > 0 : Boolean(selected);
+      }
+
+      function updateSubmitState(card) {
+        var submit = main.querySelector('[data-action="submit-answer"]');
+        if (!submit) return;
+        var complete = selectionIsComplete(card, readSelection(card));
+        submit.disabled = !complete;
+        submit.setAttribute('aria-disabled', complete ? 'false' : 'true');
+      }
+
+      function submitAnswer(active) {
+        var selected = readSelection(active.card);
+        if (!selectionIsComplete(active.card, selected)) return;
+        var correct = root.ObjCCourse.render.isCorrect(active.card, selected);
+        var answer = store.getState().answers[active.card.id];
+        if (answer) store.retryAnswer(active.card.id, selected, correct);
+        else store.recordAnswer(active.card.id, selected, correct, active.card.topic);
+        drafts[active.card.id] = selected;
+        retrying[active.card.id] = false;
+        activate(active.chapter, active.card, {
+          focus: 'feedback',
+          announcement: correct ? '回答正确。' : '回答不正确。请阅读反馈后重新作答。',
+        });
+      }
+
+      function retryAnswer(active) {
+        retrying[active.card.id] = true;
+        drafts[active.card.id] = [];
+        activate(active.chapter, active.card, { focus: false, announcement: '请重新作答。' });
+        var firstControl = main.querySelector('input, select, [data-action="move-sequence"]');
+        if (firstControl) firstControl.focus({ preventScroll: true });
+      }
+
+      function moveSequence(active, target) {
+        var item = target.closest('[data-sequence-id]');
+        var list = item && item.parentElement;
+        if (!item || !list) return;
+        var sibling = target.getAttribute('data-direction') === 'up' ? item.previousElementSibling : item.nextElementSibling;
+        if (!sibling) return;
+        if (target.getAttribute('data-direction') === 'up') list.insertBefore(item, sibling);
+        else list.insertBefore(sibling, item);
+        var selection = readSelection(active.card);
+        activate(active.chapter, active.card, { focus: false, selection: selection });
+        var movedControl = main.querySelector('[data-sequence-id="' + item.getAttribute('data-sequence-id') + '"] [data-action="move-sequence"][data-direction="' + target.getAttribute('data-direction') + '"]');
+        if (movedControl) movedControl.focus({ preventScroll: true });
       }
 
       root.document.addEventListener('click', function onAction(event) {
@@ -88,6 +186,9 @@
           var hint = main.querySelector('.hint');
           if (hint) hint.hidden = false;
         }
+        if (action === 'submit-answer') submitAnswer(active);
+        if (action === 'retry-answer') retryAnswer(active);
+        if (action === 'move-sequence') moveSequence(active, actionTarget);
         if (action === 'open-reset' && resetDialog) resetDialog.showModal();
         if (action === 'cancel-reset' && resetDialog) resetDialog.close();
         if (action === 'confirm-reset') {
@@ -101,9 +202,17 @@
 
       root.document.addEventListener('change', function onChange(event) {
         if (event.target.matches('[data-action="open-chapter"]')) openChapter(event.target.value);
+        var active = current();
+        if (active.card.kind === 'question' && event.target.closest('.question-card')) updateSubmitState(active.card);
       });
 
-      var restored = normalizedPosition(course, store.getState().position);
+      root.addEventListener('hashchange', function onHashChange() {
+        var requested = positionForCard(course, cardIdFromHash(root.location));
+        if (requested) activate(requested.chapter, requested.card, { updateHash: false });
+      });
+
+      var requested = positionForCard(course, cardIdFromHash(root.location));
+      var restored = requested || normalizedPosition(course, store.getState().position);
       activate(restored.chapter, restored.card);
       return store;
     },

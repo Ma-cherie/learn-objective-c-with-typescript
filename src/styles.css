@@ -25,7 +25,8 @@ body {
 }
 
 button,
-select { font: inherit; }
+select,
+input { font: inherit; }
 
 button,
 select,
@@ -167,6 +168,30 @@ pre { max-width: 100%; margin: 0; padding: 1rem; overflow-x: auto; border: 1px s
 .question-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
 .hint,
 .answer-state { margin-top: 1rem; padding: .8rem 1rem; border-radius: .6rem; color: #123953; background: #e9f4fa; }
+.question-options,
+.match-options,
+.sequence-options { display: grid; gap: .7rem; margin: 1.5rem 0 0; padding: 0; border: 0; }
+.answer-option,
+.match-row,
+.sequence-options li { display: flex; align-items: center; gap: .75rem; min-width: 0; padding: .75rem .9rem; border: 1px solid var(--border); border-radius: .7rem; background: #fff9ef; }
+.answer-option { cursor: pointer; }
+.answer-option input { flex: 0 0 auto; width: 1.15rem; height: 1.15rem; accent-color: var(--blue-analogy); }
+.answer-option span,
+.match-row > span,
+.sequence-options li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.match-row { justify-content: space-between; }
+.match-row select { width: min(100%, 17rem); padding: .45rem .65rem; border: 1px solid var(--border); border-radius: .5rem; color: var(--ink); background: var(--paper-raised); }
+.sequence-options { list-style-position: inside; padding-left: 0; }
+.sequence-options li { justify-content: space-between; }
+.sequence-actions { display: flex; flex: 0 0 auto; gap: .45rem; }
+.sequence-actions button { min-height: 36px; padding: .35rem .6rem; }
+.answer-feedback { margin-top: 1rem; padding: 1rem; border: 2px solid var(--border); border-radius: .7rem; background: #fff9ef; }
+.answer-feedback.is-correct { border-color: var(--green-success); }
+.answer-feedback.is-incorrect { border-color: var(--red-error); }
+.answer-feedback p { margin: .5rem 0; }
+.answer-status { font-weight: 800; }
+.option-feedback { margin: .75rem 0; padding-left: 1.2rem; }
+.progress-score { color: var(--ink) !important; font-weight: 750; }
 
 dialog { width: min(100% - 2rem, 30rem); padding: 1.5rem; border: 1px solid var(--border); border-radius: var(--radius); color: var(--ink); background: var(--paper-raised); box-shadow: var(--shadow); }
 dialog::backdrop { background: rgb(16 42 67 / 38%); }
@@ -196,6 +221,11 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
   .results-card { padding: 1.2rem; box-shadow: none; }
   .card-controls { justify-content: stretch; }
   .card-controls button { flex: 1; }
+  .match-row,
+  .sequence-options li { align-items: stretch; flex-direction: column; }
+  .match-row select { width: 100%; }
+  .sequence-actions { width: 100%; }
+  .sequence-actions button { flex: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

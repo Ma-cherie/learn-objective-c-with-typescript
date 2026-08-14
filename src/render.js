@@ -45,20 +45,136 @@
       + '</ul></section>';
   }
 
-  function renderQuestion(card, answerState) {
-    var answerNote = answerState ? '<p class="answer-state">这道题已有学习记录；作答交互将在下一步课程中启用。</p>' : '';
+  function selectedValues(selected) {
+    return Array.isArray(selected) ? selected.slice() : (selected ? [selected] : []);
+  }
+
+  function isCorrect(card, selected) {
+    var answer = card && card.answer;
+    if (Array.isArray(answer)) {
+      if (!Array.isArray(selected) || answer.length !== selected.length) return false;
+      var expected = answer.slice();
+      var actual = selected.slice();
+      if (card.questionType !== 'sequence') {
+        expected.sort();
+        actual.sort();
+      }
+      return expected.every(function sameValue(value, index) { return value === actual[index]; });
+    }
+    return answer === selected;
+  }
+
+  function optionById(options, id) {
+    return (options || []).find(function matches(option) { return option.id === id; });
+  }
+
+  function renderChoiceControl(card, selected) {
+    var isMultiple = card.questionType === 'multiple';
+    var values = selectedValues(selected);
+    return '<fieldset class="question-options"><legend class="visually-hidden">' + escapeHtml(card.prompt) + '</legend>'
+      + (card.options || []).map(function renderOption(option) {
+        var controlId = 'answer-' + card.id + '-' + option.id;
+        var checked = values.indexOf(option.id) !== -1;
+        return '<label class="answer-option" for="' + escapeHtml(controlId) + '"><input id="' + escapeHtml(controlId) + '" type="' + (isMultiple ? 'checkbox' : 'radio') + '" name="answer-' + escapeHtml(card.id) + '" value="' + escapeHtml(option.id) + '"' + (checked ? ' checked' : '') + '><span>' + escapeHtml(option.label) + '</span></label>';
+      }).join('') + '</fieldset>';
+  }
+
+  function renderMatchControl(card, selected) {
+    var values = selectedValues(selected);
+    return '<div class="match-options">' + (card.items || []).map(function renderItem(item) {
+      var selectedPair = values.find(function mapsItem(pair) { return pair.indexOf(item.id + ':') === 0; });
+      var selectedChoiceId = selectedPair ? selectedPair.slice(item.id.length + 1) : '';
+      var controlId = 'answer-' + card.id + '-' + item.id;
+      return '<label class="match-row" for="' + escapeHtml(controlId) + '"><span>' + escapeHtml(item.label) + '</span><select id="' + escapeHtml(controlId) + '" data-match-left="' + escapeHtml(item.id) + '" aria-label="' + escapeHtml(item.label) + '"><option value="">请选择</option>'
+        + (card.choices || []).map(function renderChoice(choice) { return '<option value="' + escapeHtml(choice.id) + '"' + (choice.id === selectedChoiceId ? ' selected' : '') + '>' + escapeHtml(choice.label) + '</option>'; }).join('')
+        + '</select></label>';
+    }).join('') + '</div>';
+  }
+
+  function renderSequenceControl(card, selected) {
+    var values = selectedValues(selected);
+    var order = values.length === (card.items || []).length ? values : (card.items || []).map(function itemId(item) { return item.id; });
+    return '<ol class="sequence-options" data-sequence>' + order.map(function renderSequenceItem(itemId, index) {
+      var item = optionById(card.items, itemId);
+      if (!item) return '';
+      return '<li data-sequence-id="' + escapeHtml(item.id) + '"><span>' + escapeHtml(item.label) + '</span><span class="sequence-actions"><button type="button" class="secondary-button" data-action="move-sequence" data-direction="up"' + (index === 0 ? ' disabled' : '') + ' aria-label="将“' + escapeHtml(item.label) + '”上移">上移</button><button type="button" class="secondary-button" data-action="move-sequence" data-direction="down"' + (index === order.length - 1 ? ' disabled' : '') + ' aria-label="将“' + escapeHtml(item.label) + '”下移">下移</button></span></li>';
+    }).join('') + '</ol>';
+  }
+
+  function renderQuestionControls(card, selected) {
+    if (card.questionType === 'match') return renderMatchControl(card, selected);
+    if (card.questionType === 'sequence') return renderSequenceControl(card, selected);
+    return renderChoiceControl(card, selected);
+  }
+
+  function feedbackForSelection(card, selected) {
+    var values = selectedValues(selected);
+    if (card.questionType === 'match') {
+      return values.map(function feedbackForPair(pair) {
+        var pieces = pair.split(':');
+        var item = optionById(card.items, pieces[0]);
+        var choice = optionById(card.choices, pieces[1]);
+        return (item ? item.feedback : '') + (choice ? ' ' + choice.feedback : '');
+      }).filter(Boolean);
+    }
+    var candidates = card.questionType === 'sequence' ? card.items : card.options;
+    return values.map(function feedbackForValue(value) {
+      var candidate = optionById(candidates, value);
+      return candidate ? candidate.feedback : '';
+    }).filter(Boolean);
+  }
+
+  function correctAnswerSummary(card) {
+    var answer = selectedValues(card.answer);
+    if (card.questionType === 'match') {
+      return answer.map(function describePair(pair) {
+        var pieces = pair.split(':');
+        var item = optionById(card.items, pieces[0]);
+        var choice = optionById(card.choices, pieces[1]);
+        return (item ? item.label : pieces[0]) + ' → ' + (choice ? choice.label : pieces[1]);
+      }).join('；');
+    }
+    var candidates = card.questionType === 'sequence' ? card.items : card.options;
+    return answer.map(function describeValue(value) {
+      var candidate = optionById(candidates, value);
+      return candidate ? candidate.label : value;
+    }).join('；');
+  }
+
+  function renderFeedback(card, answerState) {
+    if (!answerState) return '';
+    var correct = answerState.currentCorrect === true;
+    var selectedFeedback = feedbackForSelection(card, answerState.currentSelected).map(function renderFeedbackItem(item) { return '<li>' + escapeHtml(item) + '</li>'; }).join('');
+    return '<section class="answer-feedback ' + (correct ? 'is-correct' : 'is-incorrect') + '" data-feedback tabindex="-1" role="status"><p class="answer-status"><span aria-hidden="true">' + (correct ? '✓' : '✗') + '</span> ' + (correct ? '回答正确' : '回答不正确') + '</p>'
+      + (selectedFeedback ? '<ul class="option-feedback">' + selectedFeedback + '</ul>' : '')
+      + '<p>' + escapeHtml(card.explanation || '') + '</p><p><strong>正确答案：</strong>' + escapeHtml(correctAnswerSummary(card)) + '</p>'
+      + '<button type="button" class="secondary-button" data-action="retry-answer">重新作答</button></section>';
+  }
+
+  function isCompleteSelection(card, selected) {
+    if (card.questionType === 'match') return selectedValues(selected).length === (card.items || []).length;
+    if (card.questionType === 'sequence') return true;
+    return selectedValues(selected).length > 0;
+  }
+
+  function renderQuestion(card, answerState, options) {
+    options = options || {};
+    var selected = options.selected !== undefined ? options.selected : (answerState ? answerState.currentSelected : null);
+    var showingFeedback = answerState && !options.retrying;
+    var complete = isCompleteSelection(card, selected);
     return '<article class="lesson-card question-card" data-card-id="' + escapeHtml(card.id) + '">'
       + '<p class="eyebrow">练习</p><h2 id="card-title" tabindex="-1">' + escapeHtml(card.prompt) + '</h2>'
       + '<p class="question-intro">先判断你的答案，再展开提示回顾关键概念。</p>'
+      + renderQuestionControls(card, selected)
       + '<div class="question-actions"><button type="button" class="secondary-button" data-action="show-hint">显示提示</button>'
-      + '<button type="button" class="primary-button" data-action="submit-answer" disabled aria-disabled="true">提交答案</button></div>'
-      + '<p class="hint" hidden>' + escapeHtml(card.hint || '') + '</p>' + answerNote
+      + (showingFeedback ? '' : '<button type="button" class="primary-button" data-action="submit-answer"' + (complete ? '' : ' disabled aria-disabled="true"') + '>提交答案</button>') + '</div>'
+      + '<p class="hint" hidden>' + escapeHtml(card.hint || '') + '</p>' + (showingFeedback ? renderFeedback(card, answerState) : '')
       + '</article>';
   }
 
-  function renderCard(card, answerState) {
+  function renderCard(card, answerState, options) {
     if (!card) return '<article class="lesson-card"><h2 id="card-title" tabindex="-1">课程内容暂不可用</h2></article>';
-    if (card.kind === 'question') return renderQuestion(card, answerState);
+    if (card.kind === 'question') return renderQuestion(card, answerState, options);
     var code = card.code ? '<section class="code-example" aria-labelledby="code-title"><h3 id="code-title">Objective-C 示例</h3><pre><code>' + escapeHtml(card.code) + '</code></pre></section>' : '';
     var analogy = card.tsAnalogy ? '<aside class="ts-analogy"><p class="eyebrow">TypeScript 对照</p><p>' + escapeHtml(card.tsAnalogy) + '</p></aside>' : '';
     var callout = card.callout ? '<p class="callout" role="note">' + escapeHtml(card.callout) + '</p>' : '';
@@ -72,9 +188,11 @@
     var viewed = progress && Number.isFinite(progress.viewed) ? progress.viewed : 0;
     var total = progress && Number.isFinite(progress.totalCards) ? progress.totalCards : 0;
     var percent = progress && Number.isFinite(progress.percent) ? progress.percent : 0;
+    var answered = progress && Number.isFinite(progress.answered) ? progress.answered : 0;
+    var firstAttemptCorrect = progress && Number.isFinite(progress.firstAttemptCorrect) ? progress.firstAttemptCorrect : 0;
     return '<section class="progress-card" aria-labelledby="progress-title"><p class="eyebrow">学习进度</p><h2 id="progress-title">已浏览 ' + viewed + ' / ' + total + '</h2>'
       + '<div class="progress-track" role="progressbar" aria-label="课程浏览进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + percent + '"><span style="width: ' + percent + '%"></span></div>'
-      + '<p>' + percent + '% 已完成浏览</p><button type="button" class="reset-button" data-action="open-reset">重置进度</button></section>';
+      + '<p>' + percent + '% 已完成浏览</p><p class="progress-score">首次答对 ' + firstAttemptCorrect + ' / ' + answered + '</p><button type="button" class="reset-button" data-action="open-reset">重置进度</button></section>';
   }
 
   function renderResults(progress, mastery) {
@@ -90,5 +208,6 @@
     renderCard: renderCard,
     renderProgress: renderProgress,
     renderResults: renderResults,
+    isCorrect: isCorrect,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
