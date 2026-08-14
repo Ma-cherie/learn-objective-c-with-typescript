@@ -63,13 +63,27 @@
       var revealedHints = {};
       var drafts = {};
       var retrying = {};
+      var showingResults = false;
+
+      function reviewTargets() {
+        var answers = store.getState().answers;
+        var targets = {};
+        course.chapters.forEach(function inspectChapter(chapter) {
+          chapter.cards.forEach(function inspectCard(card) {
+            if (card.kind !== 'question' || targets[card.topic]) return;
+            if (answers[card.id] && answers[card.id].firstCorrect === false) targets[card.topic] = card.id;
+          });
+        });
+        return targets;
+      }
 
       function activate(chapter, card, options) {
         options = options || {};
+        showingResults = false;
         store.setPosition(chapter.id, card.id);
         store.markViewed(card.id);
         var state = store.getState();
-        nav.innerHTML = root.ObjCCourse.render.renderNavigation(course, state);
+        nav.innerHTML = root.ObjCCourse.render.renderNavigation(course, state, store.getProgress(), false);
         if (options.selection !== undefined) drafts[card.id] = options.selection;
         var questionOptions = {
           selected: Object.prototype.hasOwnProperty.call(drafts, card.id) ? drafts[card.id] : undefined,
@@ -82,7 +96,7 @@
         var next = adjacentCard(course, state, 1);
         if (controls) {
           controls.querySelector('[data-action="previous-card"]').disabled = !previous;
-          controls.querySelector('[data-action="next-card"]').disabled = !next;
+          controls.querySelector('[data-action="next-card"]').disabled = false;
         }
         var hint = main.querySelector('.hint');
         if (hint && revealedHints[card.id]) hint.hidden = false;
@@ -95,6 +109,26 @@
           var feedback = main.querySelector('[data-feedback]');
           if (feedback) feedback.focus({ preventScroll: true });
         } else if (options.focus !== false) main.querySelector('#card-title').focus({ preventScroll: true });
+      }
+
+      function showResults(options) {
+        options = options || {};
+        showingResults = true;
+        var state = store.getState();
+        var progressState = store.getProgress();
+        nav.innerHTML = root.ObjCCourse.render.renderNavigation(course, state, progressState, true);
+        main.innerHTML = root.ObjCCourse.render.renderResults(progressState, store.getMastery(), reviewTargets());
+        progress.innerHTML = root.ObjCCourse.render.renderProgress(progressState);
+        var controls = root.document.getElementById('card-controls');
+        if (controls) {
+          controls.querySelector('[data-action="previous-card"]').disabled = false;
+          controls.querySelector('[data-action="next-card"]').disabled = true;
+        }
+        if (options.updateHash !== false && root.history && root.location.hash !== '#report') {
+          root.history.replaceState(null, '', '#report');
+        }
+        liveRegion.textContent = '已打开学习报告。';
+        if (options.focus !== false) main.querySelector('#card-title').focus({ preventScroll: true });
       }
 
       function current() {
@@ -180,8 +214,19 @@
         var active = current();
         if (action === 'open-chapter') openChapter(actionTarget.getAttribute('data-chapter-id'));
         if (action === 'previous-card' || action === 'next-card') {
+          if (showingResults && action === 'previous-card') {
+            activate(active.chapter, active.card);
+            return;
+          }
           var target = adjacentCard(course, store.getState(), action === 'previous-card' ? -1 : 1);
           if (target) activate(target.chapter, target.card);
+          else if (action === 'next-card') showResults();
+        }
+        if (action === 'open-results') showResults();
+        if (action === 'review-topic') {
+          var targetCard = reviewTargets()[actionTarget.getAttribute('data-topic')];
+          var targetPosition = positionForCard(course, targetCard);
+          if (targetPosition) activate(targetPosition.chapter, targetPosition.card);
         }
         if (action === 'show-hint') {
           revealedHints[active.card.id] = true;
@@ -195,6 +240,10 @@
         if (action === 'cancel-reset' && resetDialog) resetDialog.close();
         if (action === 'confirm-reset') {
           store.reset();
+          store = root.ObjCCourse.state.createStore({ course: course });
+          revealedHints = {};
+          drafts = {};
+          retrying = {};
           if (resetDialog) resetDialog.close();
           var fresh = normalizedPosition(course, store.getState().position);
           activate(fresh.chapter, fresh.card);
@@ -209,13 +258,18 @@
       });
 
       root.addEventListener('hashchange', function onHashChange() {
+        if (root.location.hash === '#report' && store.getProgress().answered > 0) {
+          showResults({ updateHash: false });
+          return;
+        }
         var requested = positionForCard(course, cardIdFromHash(root.location));
         if (requested) activate(requested.chapter, requested.card, { updateHash: false });
       });
 
       var requested = positionForCard(course, cardIdFromHash(root.location));
       var restored = requested || normalizedPosition(course, store.getState().position);
-      activate(restored.chapter, restored.card);
+      if (root.location.hash === '#report' && store.getProgress().answered > 0) showResults({ updateHash: false });
+      else activate(restored.chapter, restored.card);
       return store;
     },
   };

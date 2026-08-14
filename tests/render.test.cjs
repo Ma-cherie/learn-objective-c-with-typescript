@@ -9,7 +9,7 @@ test('renderResults normalizes a non-numeric answer count instead of emitting ma
   const html = renderResults({ answered: '<img src=x onerror=alert(1)>' }, []);
 
   assert.doesNotMatch(html, /<img\b/i);
-  assert.match(html, /已作答 0 题/);
+  assert.match(html, /首次作答正确率 0%（0 \/ 0）/);
 });
 
 test('isCorrect compares unordered selections without mutating course answers or caller selections', () => {

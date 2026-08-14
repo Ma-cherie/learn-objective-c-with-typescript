@@ -130,6 +130,23 @@ button:disabled { cursor: not-allowed; opacity: .48; }
 
 .chapter-select-label { display: none; }
 
+.report-nav-button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: .65rem;
+  margin-top: .75rem;
+  padding: .65rem .8rem;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  color: var(--ink);
+  background: var(--paper-raised);
+  font-weight: 800;
+  text-align: left;
+}
+.report-nav-button.is-current { border-color: var(--blue-analogy); box-shadow: 0 3px 10px rgb(38 47 53 / 10%); }
+.report-nav-button > span:first-child { color: var(--blue-analogy); font-size: 1.25rem; }
+
 .lesson-card,
 .progress-card,
 .results-card {
@@ -190,7 +207,7 @@ pre { max-width: 100%; margin: 0; padding: 1rem; overflow-x: auto; border: 1px s
 .sequence-options { list-style-position: inside; padding-left: 0; }
 .sequence-options li { justify-content: space-between; }
 .sequence-actions { display: flex; flex: 0 0 auto; gap: .45rem; }
-.sequence-actions button { min-height: 36px; padding: .35rem .6rem; }
+.sequence-actions button { min-height: 44px; padding: .35rem .6rem; }
 .answer-feedback { margin-top: 1rem; padding: 1rem; border: 2px solid var(--border); border-radius: .7rem; background: #fff9ef; }
 .answer-feedback.is-correct { border-color: var(--green-success); }
 .answer-feedback.is-incorrect { border-color: var(--red-error); }
@@ -198,6 +215,40 @@ pre { max-width: 100%; margin: 0; padding: 1rem; overflow-x: auto; border: 1px s
 .answer-status { font-weight: 800; }
 .option-feedback { margin: .75rem 0; padding-left: 1.2rem; }
 .progress-score { color: var(--ink) !important; font-weight: 750; }
+
+.result-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .8rem;
+  margin: 1.5rem 0 2rem;
+}
+.result-summary p { display: grid; gap: .3rem; margin: 0; padding: 1rem; border: 1px solid var(--border); border-radius: .75rem; background: #fff9ef; }
+.result-summary strong { font-size: 1.08rem; }
+.result-summary span { color: var(--muted-ink); font-size: .9rem; }
+.mastery-section h3,
+.next-steps h3 { margin: 0 0 .8rem; font-size: 1.05rem; }
+.mastery-list { display: grid; gap: .7rem; margin: 0; padding: 0; list-style: none; }
+.mastery-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: .8rem;
+  padding: .9rem 1rem;
+  border: 1px solid var(--border);
+  border-left-width: 5px;
+  border-radius: .7rem;
+  background: #fff9ef;
+}
+.mastery-row.is-mastered { border-left-color: var(--green-success); }
+.mastery-row.needs-review { border-left-color: var(--red-error); }
+.mastery-topic { margin: 0; font-weight: 800; }
+.mastery-count { margin: .15rem 0 0; color: var(--muted-ink); font-size: .9rem; }
+.mastery-status { margin: 0; font-weight: 800; white-space: nowrap; }
+.is-mastered .mastery-status { color: var(--green-success); }
+.needs-review .mastery-status { color: var(--red-error); }
+.next-steps { margin-top: 1.5rem; padding: 1rem 1.1rem; border-left: 4px solid var(--blue-analogy); border-radius: 0 .7rem .7rem 0; background: #e9f4fa; }
+.next-steps p { margin: 0; }
+.result-boundary { margin: 1.25rem 0 0; color: var(--muted-ink); font-size: .9rem; }
 
 dialog { width: min(100% - 2rem, 30rem); padding: 1.5rem; border: 1px solid var(--border); border-radius: var(--radius); color: var(--ink); background: var(--paper-raised); box-shadow: var(--shadow); }
 dialog::backdrop { background: rgb(16 42 67 / 38%); }
@@ -213,6 +264,7 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
   .chapter-list { display: none; }
   .chapter-select-label { display: grid; gap: .35rem; color: var(--muted-ink); font-size: .9rem; font-weight: 700; }
   .chapter-select-label select { width: 100%; padding: .55rem .7rem; border: 1px solid var(--border); border-radius: .65rem; color: var(--ink); background: var(--paper-raised); }
+  .report-nav-button { justify-content: center; }
   .progress-card { padding: 1rem 1.25rem; }
 }
 
@@ -232,6 +284,9 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
   .match-row select { width: 100%; }
   .sequence-actions { width: 100%; }
   .sequence-actions button { flex: 1; }
+  .result-summary { grid-template-columns: 1fr; }
+  .mastery-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .mastery-row button { grid-column: 1 / -1; width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -239,9 +294,9 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
 }
 
 @media print {
-  #course-nav, #course-progress, .card-controls, .skip-link { display: none; }
+  #course-nav, #course-progress, .card-controls, .skip-link, .mastery-row button { display: none; }
   .course-layout { display: block; }
-  .lesson-card { border: 0; box-shadow: none; }
+  .lesson-card, .results-card { border: 0; box-shadow: none; }
 }
 </style>
 </head>
@@ -762,9 +817,10 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
     return state && state.position ? state.position.chapterId : null;
   }
 
-  function renderNavigation(course, state) {
-    var activeChapterId = currentChapterId(state);
+  function renderNavigation(course, state, progress, showingResults) {
+    var activeChapterId = showingResults ? null : currentChapterId(state);
     var chapters = course && Array.isArray(course.chapters) ? course.chapters : [];
+    var answered = progress && Number.isFinite(progress.answered) ? progress.answered : 0;
     var options = chapters.map(function renderOption(chapter) {
       return '<option value="' + escapeHtml(chapter.id) + '"' + (chapter.id === activeChapterId ? ' selected' : '') + '>'
         + '第 ' + escapeHtml(chapter.number) + ' 章：' + escapeHtml(chapter.shortTitle || chapter.title) + '</option>';
@@ -779,8 +835,11 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
         + '</button></li>';
     }).join('');
 
+    var resultsButton = answered > 0
+      ? '<button class="report-nav-button' + (showingResults ? ' is-current' : '') + '" type="button" data-action="open-results"' + (showingResults ? ' aria-current="page"' : '') + '><span aria-hidden="true">◎</span><span>学习报告</span></button>'
+      : '';
     return '<label class="chapter-select-label"><span>课程章节</span><select data-action="open-chapter">' + options + '</select></label>'
-      + '<ol class="chapter-list">' + buttons + '</ol>';
+      + '<ol class="chapter-list">' + buttons + '</ol>' + resultsButton;
   }
 
   function renderTakeaways(card) {
@@ -943,12 +1002,38 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
       + '<p>' + percent + '% 已完成浏览</p><p class="progress-score">首次答对 ' + firstAttemptCorrect + ' / ' + answered + '</p><button type="button" class="reset-button" data-action="open-reset">重置进度</button></section>';
   }
 
-  function renderResults(progress, mastery) {
+  function renderResults(progress, mastery, reviewTargets) {
+    var topicLabels = {
+      'files-and-class-shape': '文件与类结构',
+      'objects-methods-properties': '对象、方法与属性',
+      'foundation-collections': 'Foundation 集合',
+      'dynamic-types-and-null': '动态类型与空值',
+      blocks: 'Block',
+      'protocols-and-delegates': 'Protocol 与 Delegate',
+      'ownership-and-categories': '内存所有权与 Category',
+    };
     var answered = progress && Number.isFinite(progress.answered) ? progress.answered : 0;
+    var totalQuestions = progress && Number.isFinite(progress.totalQuestions) ? progress.totalQuestions : 0;
+    var firstAttemptCorrect = progress && Number.isFinite(progress.firstAttemptCorrect) ? progress.firstAttemptCorrect : 0;
+    var viewed = progress && Number.isFinite(progress.viewed) ? progress.viewed : 0;
+    var totalCards = progress && Number.isFinite(progress.totalCards) ? progress.totalCards : 0;
+    var percent = progress && Number.isFinite(progress.percent) ? progress.percent : 0;
+    var accuracy = answered === 0 ? 0 : Math.round((firstAttemptCorrect / answered) * 100);
     var rows = (mastery || []).map(function renderMastery(item) {
-      return '<li>' + escapeHtml(item.topic) + '：' + escapeHtml(item.correct) + '/' + escapeHtml(item.answered) + '</li>';
+      var mastered = item.status === 'mastered';
+      return '<li class="mastery-row ' + (mastered ? 'is-mastered' : 'needs-review') + '" data-mastery-topic="' + escapeHtml(item.topic) + '">'
+        + '<div><p class="mastery-topic">' + escapeHtml(topicLabels[item.topic] || item.topic) + '</p>'
+        + '<p class="mastery-count">首次答对 ' + escapeHtml(item.correct) + ' / 已作答 ' + escapeHtml(item.answered) + '</p></div>'
+        + '<p class="mastery-status"><span aria-hidden="true">' + (mastered ? '✓' : '!') + '</span> ' + (mastered ? '已掌握' : '建议复习') + '</p>'
+        + (mastered || !reviewTargets || !reviewTargets[item.topic] ? '' : '<button type="button" class="secondary-button" data-action="review-topic" data-topic="' + escapeHtml(item.topic) + '">复习该主题</button>')
+        + '</li>';
     }).join('');
-    return '<section class="results-card" aria-labelledby="results-title"><h2 id="results-title">学习报告</h2><p>已作答 ' + answered + ' 题。</p><ul>' + rows + '</ul></section>';
+    return '<article class="results-card" aria-labelledby="card-title"><p class="eyebrow">课程总结</p><h2 id="card-title" tabindex="-1">学习报告</h2>'
+      + '<div class="result-summary"><p><strong>完成度 ' + escapeHtml(percent) + '%</strong><span>已浏览 ' + escapeHtml(viewed) + ' / ' + escapeHtml(totalCards) + ' 张卡片</span></p>'
+      + '<p><strong>首次作答正确率 ' + escapeHtml(accuracy) + '%（' + escapeHtml(firstAttemptCorrect) + ' / ' + escapeHtml(answered) + '）</strong><span>共 ' + escapeHtml(totalQuestions) + ' 道确定答案练习</span></p></div>'
+      + '<section class="mastery-section" aria-labelledby="mastery-title"><h3 id="mastery-title">七个主题掌握度</h3><ul class="mastery-list">' + rows + '</ul></section>'
+      + '<section class="next-steps" aria-labelledby="next-steps-title"><h3 id="next-steps-title">从语言走向应用</h3><p>下一步建议：继续学习 UIKit 页面、生命周期、列表和导航。</p></section>'
+      + '<p class="result-boundary">本报告只统计确定答案的卡片练习，不代表 Objective-C 编译或真实工程验证。</p></article>';
   }
 
   root.ObjCCourse.render = {
@@ -1025,13 +1110,27 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
       var revealedHints = {};
       var drafts = {};
       var retrying = {};
+      var showingResults = false;
+
+      function reviewTargets() {
+        var answers = store.getState().answers;
+        var targets = {};
+        course.chapters.forEach(function inspectChapter(chapter) {
+          chapter.cards.forEach(function inspectCard(card) {
+            if (card.kind !== 'question' || targets[card.topic]) return;
+            if (answers[card.id] && answers[card.id].firstCorrect === false) targets[card.topic] = card.id;
+          });
+        });
+        return targets;
+      }
 
       function activate(chapter, card, options) {
         options = options || {};
+        showingResults = false;
         store.setPosition(chapter.id, card.id);
         store.markViewed(card.id);
         var state = store.getState();
-        nav.innerHTML = root.ObjCCourse.render.renderNavigation(course, state);
+        nav.innerHTML = root.ObjCCourse.render.renderNavigation(course, state, store.getProgress(), false);
         if (options.selection !== undefined) drafts[card.id] = options.selection;
         var questionOptions = {
           selected: Object.prototype.hasOwnProperty.call(drafts, card.id) ? drafts[card.id] : undefined,
@@ -1044,7 +1143,7 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
         var next = adjacentCard(course, state, 1);
         if (controls) {
           controls.querySelector('[data-action="previous-card"]').disabled = !previous;
-          controls.querySelector('[data-action="next-card"]').disabled = !next;
+          controls.querySelector('[data-action="next-card"]').disabled = false;
         }
         var hint = main.querySelector('.hint');
         if (hint && revealedHints[card.id]) hint.hidden = false;
@@ -1057,6 +1156,26 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
           var feedback = main.querySelector('[data-feedback]');
           if (feedback) feedback.focus({ preventScroll: true });
         } else if (options.focus !== false) main.querySelector('#card-title').focus({ preventScroll: true });
+      }
+
+      function showResults(options) {
+        options = options || {};
+        showingResults = true;
+        var state = store.getState();
+        var progressState = store.getProgress();
+        nav.innerHTML = root.ObjCCourse.render.renderNavigation(course, state, progressState, true);
+        main.innerHTML = root.ObjCCourse.render.renderResults(progressState, store.getMastery(), reviewTargets());
+        progress.innerHTML = root.ObjCCourse.render.renderProgress(progressState);
+        var controls = root.document.getElementById('card-controls');
+        if (controls) {
+          controls.querySelector('[data-action="previous-card"]').disabled = false;
+          controls.querySelector('[data-action="next-card"]').disabled = true;
+        }
+        if (options.updateHash !== false && root.history && root.location.hash !== '#report') {
+          root.history.replaceState(null, '', '#report');
+        }
+        liveRegion.textContent = '已打开学习报告。';
+        if (options.focus !== false) main.querySelector('#card-title').focus({ preventScroll: true });
       }
 
       function current() {
@@ -1142,8 +1261,19 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
         var active = current();
         if (action === 'open-chapter') openChapter(actionTarget.getAttribute('data-chapter-id'));
         if (action === 'previous-card' || action === 'next-card') {
+          if (showingResults && action === 'previous-card') {
+            activate(active.chapter, active.card);
+            return;
+          }
           var target = adjacentCard(course, store.getState(), action === 'previous-card' ? -1 : 1);
           if (target) activate(target.chapter, target.card);
+          else if (action === 'next-card') showResults();
+        }
+        if (action === 'open-results') showResults();
+        if (action === 'review-topic') {
+          var targetCard = reviewTargets()[actionTarget.getAttribute('data-topic')];
+          var targetPosition = positionForCard(course, targetCard);
+          if (targetPosition) activate(targetPosition.chapter, targetPosition.card);
         }
         if (action === 'show-hint') {
           revealedHints[active.card.id] = true;
@@ -1157,6 +1287,10 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
         if (action === 'cancel-reset' && resetDialog) resetDialog.close();
         if (action === 'confirm-reset') {
           store.reset();
+          store = root.ObjCCourse.state.createStore({ course: course });
+          revealedHints = {};
+          drafts = {};
+          retrying = {};
           if (resetDialog) resetDialog.close();
           var fresh = normalizedPosition(course, store.getState().position);
           activate(fresh.chapter, fresh.card);
@@ -1171,13 +1305,18 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
       });
 
       root.addEventListener('hashchange', function onHashChange() {
+        if (root.location.hash === '#report' && store.getProgress().answered > 0) {
+          showResults({ updateHash: false });
+          return;
+        }
         var requested = positionForCard(course, cardIdFromHash(root.location));
         if (requested) activate(requested.chapter, requested.card, { updateHash: false });
       });
 
       var requested = positionForCard(course, cardIdFromHash(root.location));
       var restored = requested || normalizedPosition(course, store.getState().position);
-      activate(restored.chapter, restored.card);
+      if (root.location.hash === '#report' && store.getProgress().answered > 0) showResults({ updateHash: false });
+      else activate(restored.chapter, restored.card);
       return store;
     },
   };

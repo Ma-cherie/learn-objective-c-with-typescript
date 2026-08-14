@@ -18,6 +18,84 @@ async function submitAndRetry(page, selectWrong, selectCorrect, expectedFeedback
   await expect(page.locator('.question-card').getByText('回答正确')).toBeVisible();
 }
 
+async function courseCards(page) {
+  return page.evaluate(() => globalThis.ObjCCourse.course.chapters.flatMap((chapter) => chapter.cards).map((card) => ({
+    id: card.id,
+    kind: card.kind,
+    topic: card.topic,
+    questionType: card.questionType,
+    answer: card.answer,
+    optionIds: (card.options || []).map((option) => option.id),
+  })));
+}
+
+async function arrangeSequence(page, orderedIds) {
+  for (let targetIndex = 0; targetIndex < orderedIds.length; targetIndex += 1) {
+    const itemId = orderedIds[targetIndex];
+    while (await page.locator('[data-sequence-id]').evaluateAll((items, id) => items.findIndex((item) => item.getAttribute('data-sequence-id') === id), itemId) > targetIndex) {
+      await page.locator('[data-sequence-id="' + itemId + '"] [data-action="move-sequence"][data-direction="up"]').click();
+    }
+  }
+}
+
+async function selectAnswer(page, card, answer) {
+  const values = Array.isArray(answer) ? answer : [answer];
+  if (card.questionType === 'match') {
+    for (const pair of values) {
+      const [left, right] = pair.split(':');
+      await page.locator('[data-match-left="' + left + '"]').selectOption(right);
+    }
+    return;
+  }
+  if (card.questionType === 'sequence') {
+    await arrangeSequence(page, values);
+    return;
+  }
+  for (const value of values) {
+    await page.locator('input[name="answer-' + card.id + '"][value="' + value + '"]').check();
+  }
+}
+
+function incorrectAnswer(card) {
+  const answer = Array.isArray(card.answer) ? card.answer : [card.answer];
+  if (card.questionType === 'match') {
+    const rights = answer.map((pair) => pair.split(':')[1]);
+    return answer.map((pair, index) => pair.split(':')[0] + ':' + rights[(index + 1) % rights.length]);
+  }
+  if (card.questionType === 'sequence') return answer.slice().reverse();
+  const unselected = card.optionIds.find((id) => !answer.includes(id));
+  return unselected ? [unselected] : [answer[0]];
+}
+
+async function answerCourse(page, wrongFirstAttemptsPerTopic = 0, weakTopicLimit = Infinity) {
+  await page.goto('/learn-objective-c-with-typescript.html');
+  const cards = await courseCards(page);
+  const wrongCounts = new Map();
+  const weakTopics = new Set();
+  const firstIncorrect = {};
+
+  for (const card of cards) {
+    await page.goto('/learn-objective-c-with-typescript.html#card=' + card.id);
+    await expect(page.locator('[data-card-id="' + card.id + '"]')).toHaveAttribute('data-card-id', card.id);
+    if (card.kind !== 'question') continue;
+    if (!weakTopics.has(card.topic) && weakTopics.size < weakTopicLimit) weakTopics.add(card.topic);
+    const wrongCount = wrongCounts.get(card.topic) || 0;
+    if (weakTopics.has(card.topic) && wrongCount < wrongFirstAttemptsPerTopic) {
+      firstIncorrect[card.topic] ||= card.id;
+      await selectAnswer(page, card, incorrectAnswer(card));
+      await page.getByRole('button', { name: '提交答案' }).click();
+      await expect(page.locator('.question-card').getByText('回答不正确')).toBeVisible();
+      await page.getByRole('button', { name: '重新作答' }).click();
+      wrongCounts.set(card.topic, wrongCount + 1);
+    }
+    await selectAnswer(page, card, card.answer);
+    await page.getByRole('button', { name: '提交答案' }).click();
+    await expect(page.locator('.question-card').getByText('回答正确')).toBeVisible();
+  }
+
+  return firstIncorrect;
+}
+
 test('opens with the product title and all eight sections', async ({ page }) => {
   await page.goto('/learn-objective-c-with-typescript.html');
 
@@ -217,4 +295,102 @@ test('fix round 1 keeps keyboard focus on an enabled sequence control at top and
   await page.keyboard.press('Enter');
   await expect(page.locator(':focus')).toHaveAttribute('aria-label', '将“写 @interface”上移');
   await expect(page.locator(':focus')).toBeEnabled();
+});
+
+test('results show completion, first-attempt accuracy, seven topics, review links, and UIKit next steps', async ({ page }) => {
+  test.setTimeout(120000);
+  const firstIncorrect = await answerCourse(page, 2, 1);
+
+  await expect(page.getByRole('button', { name: '学习报告' })).toBeVisible();
+  await page.getByRole('button', { name: '下一张' }).click();
+
+  await expect(page.getByRole('heading', { name: '学习报告' })).toBeVisible();
+  await expect(page.getByText('完成度 100%')).toBeVisible();
+  await expect(page.getByText('首次作答正确率 94%（32 / 34）')).toBeVisible();
+  await expect(page.locator('[data-mastery-topic]')).toHaveCount(7);
+  await expect(page.locator('[data-mastery-topic]').getByText('建议复习')).toHaveCount(1);
+  await expect(page.locator('[data-mastery-topic]').getByText('已掌握')).toHaveCount(6);
+  await expect(page.locator('[data-action="review-topic"]')).toHaveCount(1);
+  await expect(page.getByText('下一步建议：继续学习 UIKit 页面、生命周期、列表和导航。')).toBeVisible();
+  await expect(page.getByText('本报告只统计确定答案的卡片练习，不代表 Objective-C 编译或真实工程验证。')).toBeVisible();
+
+  const topic = Object.keys(firstIncorrect)[0];
+  await page.locator('[data-action="review-topic"][data-topic="' + topic + '"]').click();
+  await expect(page.locator('.question-card')).toHaveAttribute('data-card-id', firstIncorrect[topic]);
+});
+
+test('reset cancel preserves progress and confirm reconstructs a blank persisted course', async ({ page }) => {
+  await openQuestion(page, 'q-object-1');
+  await page.getByRole('radio', { name: '- (NSString *)displayName;' }).check();
+  await page.getByRole('button', { name: '提交答案' }).click();
+  await expect(page.getByText('首次答对 1 / 1')).toBeVisible();
+
+  await page.getByRole('button', { name: '重置进度' }).click();
+  await expect(page.getByRole('dialog', { name: '重置学习进度' })).toBeVisible();
+  await page.getByRole('button', { name: '取消' }).click();
+  await expect(page.getByRole('dialog', { name: '重置学习进度' })).toBeHidden();
+  await expect(page.getByText('首次答对 1 / 1')).toBeVisible();
+
+  await page.getByRole('button', { name: '重置进度' }).click();
+  await page.getByRole('button', { name: '确认重置' }).click();
+  await expect(page.getByText('首次答对 0 / 0')).toBeVisible();
+  await expect(page.getByRole('button', { name: '学习报告' })).toHaveCount(0);
+  await expect(page.locator('#live-region')).toHaveText('学习进度已重置。');
+
+  await page.reload();
+  await expect(page.getByText('首次答对 0 / 0')).toBeVisible();
+  await expect(page.getByRole('button', { name: '学习报告' })).toHaveCount(0);
+});
+
+test('reset rebuilds the store after temporary storage failure and persists new progress', async ({ page }) => {
+  await page.addInitScript(() => {
+    const nativeSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function setItem(key, value) {
+      if (this === window.localStorage && window.sessionStorage.getItem('course-storage-ready') !== '1') {
+        throw new Error('temporary storage failure');
+      }
+      return nativeSetItem.call(this, key, value);
+    };
+  });
+  await openQuestion(page, 'q-object-1');
+  await page.evaluate(() => window.sessionStorage.setItem('course-storage-ready', '1'));
+
+  await page.getByRole('button', { name: '重置进度' }).click();
+  await page.getByRole('button', { name: '确认重置' }).click();
+  await page.goto('/learn-objective-c-with-typescript.html#card=q-object-1');
+  await page.getByRole('radio', { name: '- (NSString *)displayName;' }).check();
+  await page.getByRole('button', { name: '提交答案' }).click();
+  await expect(page.getByText('首次答对 1 / 1')).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByText('首次答对 1 / 1')).toBeVisible();
+});
+
+test('accessibility safeguards keep semantics, focus, progress, print, and sequence targets usable', async ({ page }) => {
+  await openQuestion(page, 'q-file-4');
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  await expect(page.locator('#course-main h2')).toHaveCount(1);
+  expect(await page.locator('input').evaluateAll((inputs) => inputs.every((input) => input.labels && input.labels.length > 0))).toBe(true);
+  await expect(page.getByRole('dialog', { name: '重置学习进度', includeHidden: true })).toHaveCount(1);
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', /\d+/);
+
+  const moveButton = page.getByRole('button', { name: '将“导入 Foundation”下移' });
+  for (let index = 0; index < 30; index += 1) {
+    await page.keyboard.press('Tab');
+    if (await page.locator(':focus').getAttribute('aria-label') === '将“导入 Foundation”下移') break;
+  }
+  await expect(page.locator(':focus')).toHaveAttribute('aria-label', '将“导入 Foundation”下移');
+  const controlStyle = await moveButton.evaluate((button) => ({
+    height: button.getBoundingClientRect().height,
+    outlineStyle: getComputedStyle(button).outlineStyle,
+    outlineWidth: getComputedStyle(button).outlineWidth,
+  }));
+  expect(controlStyle.height).toBeGreaterThanOrEqual(44);
+  expect(controlStyle.outlineStyle).not.toBe('none');
+  expect(controlStyle.outlineWidth).not.toBe('0px');
+
+  await page.emulateMedia({ media: 'print', reducedMotion: 'reduce' });
+  await expect(page.getByRole('navigation')).toBeHidden();
+  expect(Number.parseFloat(await page.locator('.progress-track span').evaluate((bar) => getComputedStyle(bar).transitionDuration))).toBeLessThanOrEqual(0.00001);
 });

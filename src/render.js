@@ -14,9 +14,10 @@
     return state && state.position ? state.position.chapterId : null;
   }
 
-  function renderNavigation(course, state) {
-    var activeChapterId = currentChapterId(state);
+  function renderNavigation(course, state, progress, showingResults) {
+    var activeChapterId = showingResults ? null : currentChapterId(state);
     var chapters = course && Array.isArray(course.chapters) ? course.chapters : [];
+    var answered = progress && Number.isFinite(progress.answered) ? progress.answered : 0;
     var options = chapters.map(function renderOption(chapter) {
       return '<option value="' + escapeHtml(chapter.id) + '"' + (chapter.id === activeChapterId ? ' selected' : '') + '>'
         + '第 ' + escapeHtml(chapter.number) + ' 章：' + escapeHtml(chapter.shortTitle || chapter.title) + '</option>';
@@ -31,8 +32,11 @@
         + '</button></li>';
     }).join('');
 
+    var resultsButton = answered > 0
+      ? '<button class="report-nav-button' + (showingResults ? ' is-current' : '') + '" type="button" data-action="open-results"' + (showingResults ? ' aria-current="page"' : '') + '><span aria-hidden="true">◎</span><span>学习报告</span></button>'
+      : '';
     return '<label class="chapter-select-label"><span>课程章节</span><select data-action="open-chapter">' + options + '</select></label>'
-      + '<ol class="chapter-list">' + buttons + '</ol>';
+      + '<ol class="chapter-list">' + buttons + '</ol>' + resultsButton;
   }
 
   function renderTakeaways(card) {
@@ -195,12 +199,38 @@
       + '<p>' + percent + '% 已完成浏览</p><p class="progress-score">首次答对 ' + firstAttemptCorrect + ' / ' + answered + '</p><button type="button" class="reset-button" data-action="open-reset">重置进度</button></section>';
   }
 
-  function renderResults(progress, mastery) {
+  function renderResults(progress, mastery, reviewTargets) {
+    var topicLabels = {
+      'files-and-class-shape': '文件与类结构',
+      'objects-methods-properties': '对象、方法与属性',
+      'foundation-collections': 'Foundation 集合',
+      'dynamic-types-and-null': '动态类型与空值',
+      blocks: 'Block',
+      'protocols-and-delegates': 'Protocol 与 Delegate',
+      'ownership-and-categories': '内存所有权与 Category',
+    };
     var answered = progress && Number.isFinite(progress.answered) ? progress.answered : 0;
+    var totalQuestions = progress && Number.isFinite(progress.totalQuestions) ? progress.totalQuestions : 0;
+    var firstAttemptCorrect = progress && Number.isFinite(progress.firstAttemptCorrect) ? progress.firstAttemptCorrect : 0;
+    var viewed = progress && Number.isFinite(progress.viewed) ? progress.viewed : 0;
+    var totalCards = progress && Number.isFinite(progress.totalCards) ? progress.totalCards : 0;
+    var percent = progress && Number.isFinite(progress.percent) ? progress.percent : 0;
+    var accuracy = answered === 0 ? 0 : Math.round((firstAttemptCorrect / answered) * 100);
     var rows = (mastery || []).map(function renderMastery(item) {
-      return '<li>' + escapeHtml(item.topic) + '：' + escapeHtml(item.correct) + '/' + escapeHtml(item.answered) + '</li>';
+      var mastered = item.status === 'mastered';
+      return '<li class="mastery-row ' + (mastered ? 'is-mastered' : 'needs-review') + '" data-mastery-topic="' + escapeHtml(item.topic) + '">'
+        + '<div><p class="mastery-topic">' + escapeHtml(topicLabels[item.topic] || item.topic) + '</p>'
+        + '<p class="mastery-count">首次答对 ' + escapeHtml(item.correct) + ' / 已作答 ' + escapeHtml(item.answered) + '</p></div>'
+        + '<p class="mastery-status"><span aria-hidden="true">' + (mastered ? '✓' : '!') + '</span> ' + (mastered ? '已掌握' : '建议复习') + '</p>'
+        + (mastered || !reviewTargets || !reviewTargets[item.topic] ? '' : '<button type="button" class="secondary-button" data-action="review-topic" data-topic="' + escapeHtml(item.topic) + '">复习该主题</button>')
+        + '</li>';
     }).join('');
-    return '<section class="results-card" aria-labelledby="results-title"><h2 id="results-title">学习报告</h2><p>已作答 ' + answered + ' 题。</p><ul>' + rows + '</ul></section>';
+    return '<article class="results-card" aria-labelledby="card-title"><p class="eyebrow">课程总结</p><h2 id="card-title" tabindex="-1">学习报告</h2>'
+      + '<div class="result-summary"><p><strong>完成度 ' + escapeHtml(percent) + '%</strong><span>已浏览 ' + escapeHtml(viewed) + ' / ' + escapeHtml(totalCards) + ' 张卡片</span></p>'
+      + '<p><strong>首次作答正确率 ' + escapeHtml(accuracy) + '%（' + escapeHtml(firstAttemptCorrect) + ' / ' + escapeHtml(answered) + '）</strong><span>共 ' + escapeHtml(totalQuestions) + ' 道确定答案练习</span></p></div>'
+      + '<section class="mastery-section" aria-labelledby="mastery-title"><h3 id="mastery-title">七个主题掌握度</h3><ul class="mastery-list">' + rows + '</ul></section>'
+      + '<section class="next-steps" aria-labelledby="next-steps-title"><h3 id="next-steps-title">从语言走向应用</h3><p>下一步建议：继续学习 UIKit 页面、生命周期、列表和导航。</p></section>'
+      + '<p class="result-boundary">本报告只统计确定答案的卡片练习，不代表 Objective-C 编译或真实工程验证。</p></article>';
   }
 
   root.ObjCCourse.render = {
