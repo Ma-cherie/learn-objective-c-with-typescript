@@ -195,3 +195,32 @@ test('reset clears all progress and removes persisted state', () => {
   assert.equal(store.getProgress().answered, 0);
   assert.equal(storage.getItem('test'), null);
 });
+
+test('reset overwrites fresh versioned state when persisted removal fails', () => {
+  const storage = memoryStorage();
+  const store = createStore({ storage, storageKey: 'test', course: fixtureCourse });
+  store.recordAnswer('q-p1', 'a', true, 'properties');
+  storage.removeItem = () => { throw new Error('remove blocked'); };
+
+  const result = store.reset();
+  const recreated = createStore({ storage, storageKey: 'test', course: fixtureCourse });
+
+  assert.equal(recreated.getProgress().answered, 0);
+  assert.deepEqual(recreated.getState().answers, {});
+  assert.deepEqual(result, { persistenceCleared: true, storageAvailable: true });
+});
+
+test('reset stays fresh in memory and reports failure when removal and overwrite both fail', () => {
+  const storage = memoryStorage();
+  const store = createStore({ storage, storageKey: 'test', course: fixtureCourse });
+  store.recordAnswer('q-p1', 'a', true, 'properties');
+  storage.removeItem = () => { throw new Error('remove blocked'); };
+  storage.setItem = () => { throw new Error('overwrite blocked'); };
+
+  const result = store.reset();
+
+  assert.equal(store.getProgress().answered, 0);
+  assert.deepEqual(store.getState().answers, {});
+  assert.equal(store.getState().storageAvailable, false);
+  assert.deepEqual(result, { persistenceCleared: false, storageAvailable: false });
+});

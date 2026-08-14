@@ -200,13 +200,20 @@
       },
 
       reset: function reset() {
+        storageAvailable = Boolean(storage);
         state = initialState(parts, storageAvailable);
-        if (storage && storageAvailable) {
+        if (!storage) return { persistenceCleared: true, storageAvailable: false };
+        try {
+          storage.removeItem(storageKey);
+          return { persistenceCleared: true, storageAvailable: true };
+        } catch (removeError) {
           try {
-            storage.removeItem(storageKey);
-          } catch (error) {
+            storage.setItem(storageKey, JSON.stringify(state));
+            return { persistenceCleared: true, storageAvailable: true };
+          } catch (overwriteError) {
             storageAvailable = false;
             state = Object.assign({}, state, { storageAvailable: false });
+            return { persistenceCleared: false, storageAvailable: false };
           }
         }
       },

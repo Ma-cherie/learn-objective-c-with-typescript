@@ -64,6 +64,18 @@
       var drafts = {};
       var retrying = {};
       var showingResults = false;
+      var storageWarning = null;
+
+      function renderProgressPanel(progressState) {
+        progress.innerHTML = root.ObjCCourse.render.renderProgress(progressState);
+        if (!storageWarning) return;
+        var warning = root.document.createElement('p');
+        warning.className = 'storage-warning';
+        warning.setAttribute('data-storage-warning', '');
+        warning.setAttribute('role', 'status');
+        warning.textContent = storageWarning;
+        progress.querySelector('.progress-card').appendChild(warning);
+      }
 
       function reviewTargets() {
         var answers = store.getState().answers;
@@ -90,7 +102,7 @@
           retrying: retrying[card.id] === true,
         };
         main.innerHTML = root.ObjCCourse.render.renderCard(card, state.answers[card.id], questionOptions);
-        progress.innerHTML = root.ObjCCourse.render.renderProgress(store.getProgress());
+        renderProgressPanel(store.getProgress());
         var controls = root.document.getElementById('card-controls');
         var previous = adjacentCard(course, state, -1);
         var next = adjacentCard(course, state, 1);
@@ -118,7 +130,7 @@
         var progressState = store.getProgress();
         nav.innerHTML = root.ObjCCourse.render.renderNavigation(course, state, progressState, true);
         main.innerHTML = root.ObjCCourse.render.renderResults(progressState, store.getMastery(), reviewTargets());
-        progress.innerHTML = root.ObjCCourse.render.renderProgress(progressState);
+        renderProgressPanel(progressState);
         var controls = root.document.getElementById('card-controls');
         if (controls) {
           controls.querySelector('[data-action="previous-card"]').disabled = false;
@@ -239,15 +251,18 @@
         if (action === 'open-reset' && resetDialog) resetDialog.showModal();
         if (action === 'cancel-reset' && resetDialog) resetDialog.close();
         if (action === 'confirm-reset') {
-          store.reset();
-          store = root.ObjCCourse.state.createStore({ course: course });
+          var resetResult = store.reset();
+          storageWarning = resetResult.persistenceCleared
+            ? null
+            : '当前进度已重置，但无法清除浏览器中保存的旧进度；刷新后旧进度可能恢复。';
+          if (resetResult.persistenceCleared) store = root.ObjCCourse.state.createStore({ course: course });
           revealedHints = {};
           drafts = {};
           retrying = {};
           if (resetDialog) resetDialog.close();
           var fresh = normalizedPosition(course, store.getState().position);
           activate(fresh.chapter, fresh.card);
-          liveRegion.textContent = '学习进度已重置。';
+          liveRegion.textContent = storageWarning || '学习进度已重置。';
         }
       });
 

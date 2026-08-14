@@ -366,6 +366,35 @@ test('reset rebuilds the store after temporary storage failure and persists new 
   await expect(page.getByText('首次答对 1 / 1')).toBeVisible();
 });
 
+test('reset keeps the current session fresh and warns when persisted progress cannot be cleared', async ({ page }) => {
+  await openQuestion(page, 'q-object-1');
+  await page.getByRole('radio', { name: '- (NSString *)displayName;' }).check();
+  await page.getByRole('button', { name: '提交答案' }).click();
+  await expect(page.getByText('首次答对 1 / 1')).toBeVisible();
+
+  await page.evaluate(() => {
+    const nativeRemoveItem = Storage.prototype.removeItem;
+    const nativeSetItem = Storage.prototype.setItem;
+    Storage.prototype.removeItem = function removeItem(key) {
+      if (this === window.localStorage && key === 'objccourse-state') throw new Error('remove blocked');
+      return nativeRemoveItem.call(this, key);
+    };
+    Storage.prototype.setItem = function setItem(key, value) {
+      if (this === window.localStorage && key === 'objccourse-state') throw new Error('overwrite blocked');
+      return nativeSetItem.call(this, key, value);
+    };
+  });
+
+  await page.getByRole('button', { name: '重置进度' }).click();
+  await page.getByRole('button', { name: '确认重置' }).click();
+
+  const warning = '当前进度已重置，但无法清除浏览器中保存的旧进度；刷新后旧进度可能恢复。';
+  await expect(page.getByText('首次答对 0 / 0')).toBeVisible();
+  await expect(page.locator('[data-storage-warning]')).toHaveText(warning);
+  await expect(page.locator('[data-storage-warning]')).toBeVisible();
+  await expect(page.locator('#live-region')).toHaveText(warning);
+});
+
 test('accessibility safeguards keep semantics, focus, progress, print, and sequence targets usable', async ({ page }) => {
   await openQuestion(page, 'q-file-4');
 
