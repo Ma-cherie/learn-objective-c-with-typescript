@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "packageManager": "npm@11.6.2",
+  "engines": {
+    "node": "24.19.0"
+  },
   "scripts": {
     "build": "node scripts/build.cjs",
     "test:unit": "node --test tests/*.test.cjs",
