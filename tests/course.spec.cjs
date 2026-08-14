@@ -114,6 +114,89 @@ test('moves through lesson cards and restores the position after reload', async 
   await expect(page.locator('#card-title')).toHaveText(heading);
 });
 
+test('previous and next cross chapter boundaries using literal card expectations', async ({ page }) => {
+  await openQuestion(page, 'q-file-4');
+
+  await page.getByRole('button', { name: '下一张' }).click();
+  await expect(page.locator('[data-card-id="lesson-object-methods"]')).toHaveAttribute('data-card-id', 'lesson-object-methods');
+  await expect(page.locator('#card-title')).toHaveText('实例方法与类方法');
+
+  await page.getByRole('button', { name: '上一张' }).click();
+  await expect(page.locator('[data-card-id="q-file-4"]')).toHaveAttribute('data-card-id', 'q-file-4');
+  await expect(page.locator('#card-title')).toHaveText('按编译器认识并实现一个类的顺序排列。');
+});
+
+test('course endpoints expose literal first-card and report navigation boundaries', async ({ page }) => {
+  await page.goto('/learn-objective-c-with-typescript.html');
+
+  await expect(page.locator('[data-card-id="lesson-file-header"]')).toHaveAttribute('data-card-id', 'lesson-file-header');
+  await expect(page.locator('#card-title')).toHaveText('.h 声明公开形状');
+  await expect(page.getByRole('button', { name: '上一张' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '下一张' })).toBeEnabled();
+
+  await openQuestion(page, 'q-capstone-6');
+  await expect(page.locator('#card-title')).toHaveText('从创建目录到界面收到筛选结果，排列完整流程。');
+  await page.getByRole('button', { name: '下一张' }).click();
+  await expect(page.locator('#card-title')).toHaveText('学习报告');
+  await expect(page.getByRole('button', { name: '上一张' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: '下一张' })).toBeDisabled();
+});
+
+test('stale saved position falls back to the literal first card and persists the repair', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem('objccourse-state', JSON.stringify({
+      version: 1,
+      position: { chapterId: 'removed-chapter', cardId: 'removed-card' },
+      viewed: [],
+      answers: {},
+      completedChapters: ['removed-chapter'],
+      startedAt: '2026-08-14T00:00:00.000Z',
+    }));
+  });
+
+  await page.goto('/learn-objective-c-with-typescript.html');
+
+  await expect(page.locator('[data-card-id="lesson-file-header"]')).toHaveAttribute('data-card-id', 'lesson-file-header');
+  await expect(page.locator('#card-title')).toHaveText('.h 声明公开形状');
+  expect(await page.evaluate(() => JSON.parse(window.localStorage.getItem('objccourse-state')).position)).toEqual({
+    chapterId: 'files-and-class-shape',
+    cardId: 'lesson-file-header',
+  });
+});
+
+test('top learning status shows remaining time and Continue restores and focuses the current card', async ({ page }) => {
+  await openQuestion(page, 'q-object-1');
+
+  await expect(page.getByText('总体进度 2%')).toBeVisible();
+  await expect(page.getByText('预计剩余 172 分钟')).toBeVisible();
+  await expect(page.getByRole('button', { name: '继续学习' })).toBeVisible();
+  await page.getByRole('radio', { name: '- (NSString *)displayName;' }).check();
+  await page.getByRole('button', { name: '提交答案' }).click();
+  await page.getByRole('button', { name: '学习报告' }).click();
+  await expect(page.locator('#card-title')).toHaveText('学习报告');
+
+  await page.getByRole('button', { name: '继续学习' }).click();
+  await expect(page.locator('[data-card-id="q-object-1"]')).toHaveAttribute('data-card-id', 'q-object-1');
+  await expect(page.locator('#card-title')).toHaveText('哪个声明表示 User 实例的方法？');
+  await expect(page.locator('#card-title')).toBeFocused();
+
+  await page.getByRole('button', { name: '继续学习' }).click();
+  await expect(page.locator('[data-card-id="q-object-1"]')).toHaveAttribute('data-card-id', 'q-object-1');
+  await expect(page.locator('#card-title')).toBeFocused();
+});
+
+test('chapter navigation updates viewed progress and persists complete state', async ({ page }) => {
+  await page.goto('/learn-objective-c-with-typescript.html');
+
+  await expect(page.locator('[data-chapter-progress="files-and-class-shape"]')).toHaveText('已浏览 1 / 7');
+  for (let index = 0; index < 6; index += 1) await page.getByRole('button', { name: '下一张' }).click();
+  await expect(page.locator('[data-chapter-progress="files-and-class-shape"]')).toHaveText('已完成');
+
+  await page.reload();
+  await expect(page.locator('[data-chapter-progress="files-and-class-shape"]')).toHaveText('已完成');
+  expect(await page.evaluate(() => JSON.parse(window.localStorage.getItem('objccourse-state')).completedChapters)).toContain('files-and-class-shape');
+});
+
 test('keeps the course page within a 390px viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/learn-objective-c-with-typescript.html');
@@ -207,19 +290,43 @@ test('question interaction — match uses labeled native selects with literal pa
   );
 });
 
-test('question interaction — sequence moves focused items with controls before retrying the ordered answer', async ({ page }) => {
+test('question interaction — sequence starts wrong, moves to a literal answer, resets, and preserves submitted order', async ({ page }) => {
   await openQuestion(page, 'q-file-4');
 
-  const down = page.getByRole('button', { name: '将“导入 Foundation”下移' });
-  await down.focus();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('.sequence-options').getByRole('listitem').first()).toContainText('写 @interface');
+  expect(await page.locator('.sequence-options [data-sequence-id]').evaluateAll((items) => items.map((item) => item.getAttribute('data-sequence-id')))).toEqual([
+    'interface',
+    'import',
+    'implementation',
+  ]);
   await page.getByRole('button', { name: '提交答案' }).click();
   await expect(page.locator('.question-card').getByText('回答不正确')).toBeVisible();
-  await expect(page.locator('.question-card').getByText('先让基础类型可见。')).toBeVisible();
 
   await page.getByRole('button', { name: '重新作答' }).click();
+  expect(await page.locator('.sequence-options [data-sequence-id]').evaluateAll((items) => items.map((item) => item.getAttribute('data-sequence-id')))).toEqual([
+    'interface',
+    'import',
+    'implementation',
+  ]);
+  await arrangeSequence(page, ['import', 'interface', 'implementation']);
   await page.getByRole('button', { name: '提交答案' }).click();
+  await expect(page.locator('.question-card').getByText('回答正确')).toBeVisible();
+
+  await page.getByRole('button', { name: '重新作答' }).click();
+  expect(await page.locator('.sequence-options [data-sequence-id]').evaluateAll((items) => items.map((item) => item.getAttribute('data-sequence-id')))).toEqual([
+    'interface',
+    'import',
+    'implementation',
+  ]);
+  await arrangeSequence(page, ['import', 'interface', 'implementation']);
+  await page.getByRole('button', { name: '提交答案' }).click();
+  await page.getByRole('button', { name: '下一张' }).click();
+  await expect(page.locator('[data-card-id="lesson-object-methods"]')).toHaveAttribute('data-card-id', 'lesson-object-methods');
+  await page.getByRole('button', { name: '上一张' }).click();
+  expect(await page.locator('.sequence-options [data-sequence-id]').evaluateAll((items) => items.map((item) => item.getAttribute('data-sequence-id')))).toEqual([
+    'import',
+    'interface',
+    'implementation',
+  ]);
   await expect(page.locator('.question-card').getByText('回答正确')).toBeVisible();
 });
 
@@ -276,24 +383,24 @@ test('fix round 1 persists a non-alphabetic sequence order across reload and rev
   await page.getByRole('button', { name: '提交答案' }).click();
 
   await page.reload();
-  expect(await page.locator('.sequence-options [data-sequence-id]').evaluateAll((items) => items.map((item) => item.getAttribute('data-sequence-id')))).toEqual(['interface', 'import', 'implementation']);
+  expect(await page.locator('.sequence-options [data-sequence-id]').evaluateAll((items) => items.map((item) => item.getAttribute('data-sequence-id')))).toEqual(['interface', 'implementation', 'import']);
   await page.goto('/learn-objective-c-with-typescript.html#card=q-object-1');
   await page.goto('/learn-objective-c-with-typescript.html#card=q-file-4');
-  expect(await page.locator('.sequence-options [data-sequence-id]').evaluateAll((items) => items.map((item) => item.getAttribute('data-sequence-id')))).toEqual(['interface', 'import', 'implementation']);
+  expect(await page.locator('.sequence-options [data-sequence-id]').evaluateAll((items) => items.map((item) => item.getAttribute('data-sequence-id')))).toEqual(['interface', 'implementation', 'import']);
 });
 
 test('fix round 1 keeps keyboard focus on an enabled sequence control at top and bottom boundaries', async ({ page }) => {
   await openQuestion(page, 'q-file-4');
 
-  await page.getByRole('button', { name: '将“写 @interface”上移' }).focus();
+  await page.getByRole('button', { name: '将“导入 Foundation”上移' }).focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator(':focus')).toHaveAttribute('aria-label', '将“写 @interface”下移');
+  await expect(page.locator(':focus')).toHaveAttribute('aria-label', '将“导入 Foundation”下移');
   await expect(page.locator(':focus')).toBeEnabled();
-  await page.getByRole('button', { name: '将“写 @interface”下移' }).focus();
+  await page.getByRole('button', { name: '将“导入 Foundation”下移' }).focus();
   await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: '将“写 @interface”下移' }).focus();
+  await page.getByRole('button', { name: '将“导入 Foundation”下移' }).focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator(':focus')).toHaveAttribute('aria-label', '将“写 @interface”上移');
+  await expect(page.locator(':focus')).toHaveAttribute('aria-label', '将“导入 Foundation”上移');
   await expect(page.locator(':focus')).toBeEnabled();
 });
 

@@ -67,6 +67,11 @@ function validateQuestionSchema(question) {
     assert.ok(Array.isArray(question.answer), `${question.id}: sequence array`);
     assert.equal(new Set(question.answer).size, question.answer.length, `${question.id}: unique sequence answer IDs`);
     assert.equal(question.answer.length, question.items.length, `${question.id}: exact sequence permutation`);
+    assert.ok(Array.isArray(question.initialOrder), `${question.id}: explicit initial sequence order`);
+    assert.equal(new Set(question.initialOrder).size, question.initialOrder.length, `${question.id}: unique initial sequence IDs`);
+    assert.equal(question.initialOrder.length, question.items.length, `${question.id}: exact initial sequence permutation`);
+    assert.notDeepEqual(question.initialOrder, question.answer, `${question.id}: initial sequence differs from answer`);
+    for (const initialId of question.initialOrder) assert.ok(ids.has(initialId), `${question.id}: initial ${initialId}`);
   } else {
     assert.equal(typeof question.answer, 'string', `${question.id}: scalar answer`);
   }
@@ -174,6 +179,26 @@ test('question schema rejects duplicate sequence answer IDs', () => {
   assert.throws(() => validateQuestionSchema(malformed), /unique sequence answer IDs/);
 });
 
+test('all six sequence questions define a valid non-answer initial order', () => {
+  assert.deepEqual(questions().filter(({ questionType }) => questionType === 'sequence').map(({ id }) => id), [
+    'q-file-4',
+    'q-object-3',
+    'q-block-3',
+    'q-delegate-4',
+    'q-capstone-4',
+    'q-capstone-6',
+  ]);
+  for (const question of questions().filter(({ questionType }) => questionType === 'sequence')) {
+    validateQuestionSchema(question);
+  }
+});
+
+test('question schema rejects a sequence initial order equal to the answer', () => {
+  const malformed = findQuestion('q-object-3');
+  malformed.initialOrder = [...malformed.answer];
+  assert.throws(() => validateQuestionSchema(malformed), /initial sequence differs from answer/);
+});
+
 test('question schema rejects duplicate multiple answer IDs', () => {
   const malformed = findQuestion('q-file-3');
   malformed.answer = ['foundation', 'foundation', 'user-header'];
@@ -199,6 +224,27 @@ test('course explicitly distinguishes id, Category, and Delegate from misleading
   assert.match(copy, /Delegate[^。；]*对象关系[^。；]*不(?:只是|等同)[^。；]*回调/i);
 });
 
+test('dynamic types and null teaches nullable as a compile-time object-reference contract', () => {
+  const chapter = course.chapters.find(({ id }) => id === 'dynamic-types-and-null');
+  const lesson = chapter.cards.find(({ id }) => id === 'lesson-null-generics');
+  const nullQuestion = chapter.cards.find(({ id }) => id === 'q-null-3');
+  const feedback = [
+    ...(nullQuestion.items || []),
+    ...(nullQuestion.options || []),
+    ...(nullQuestion.choices || []),
+  ].map(({ feedback: itemFeedback }) => itemFeedback).join(' ');
+
+  assert.match(lesson.body, /(?:_Nullable|nullable)/);
+  assert.match(lesson.body, /编译期/);
+  assert.match(lesson.body, /对象引用.*(?:可能|可以).*nil/);
+  assert.match(lesson.body, /不是.*运行时.*(?:包装|检查)/);
+  assert.match(lesson.code, /NS_ASSUME_NONNULL_BEGIN/);
+  assert.match(lesson.code, /nullable/);
+  assert.match(lesson.tsAnalogy, /T \| null/);
+  assert.match(lesson.tsAnalogy, /不(?:完全)?相同/);
+  assert.match(feedback, /(?:_Nullable|nullable)/);
+});
+
 test('every shown UserDirectoryDelegate declaration marks its notification method optional', () => {
   const chapter = course.chapters.find(({ id }) => id === 'protocols-and-delegates');
   const lessonSnippet = chapter.cards.find(({ id }) => id === 'lesson-delegate-protocol').code;
@@ -207,6 +253,12 @@ test('every shown UserDirectoryDelegate declaration marks its notification metho
   const optionalDeclaration = /@protocol UserDirectoryDelegate <NSObject>\n@optional\n- \(void\)directoryDidAddUser:\(User \*\)user;\n@end/;
   assert.match(lessonSnippet, optionalDeclaration);
   assert.match(answerSnippet, optionalDeclaration);
+});
+
+test('Delegate relationship lesson places its delegate property inside a valid interface', () => {
+  const chapter = course.chapters.find(({ id }) => id === 'protocols-and-delegates');
+  const snippet = chapter.cards.find(({ id }) => id === 'lesson-delegate-conformance').code;
+  assert.match(snippet, /@interface UserDirectory : NSObject\n@property \(nonatomic, weak\) id<UserDirectoryDelegate> delegate;\n@end/);
 });
 
 test('UserDirectory full flow notifies after storing before the delegate filters', () => {

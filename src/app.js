@@ -235,6 +235,7 @@
           else if (action === 'next-card') showResults();
         }
         if (action === 'open-results') showResults();
+        if (action === 'continue-learning') activate(active.chapter, active.card);
         if (action === 'review-topic') {
           var targetCard = reviewTargets()[actionTarget.getAttribute('data-topic')];
           var targetPosition = positionForCard(course, targetCard);

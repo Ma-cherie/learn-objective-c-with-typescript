@@ -89,12 +89,15 @@ button:disabled { cursor: not-allowed; opacity: .48; }
   letter-spacing: -.06em;
 }
 
-.course-header > p:last-child { max-width: 56ch; margin: 0; color: var(--muted-ink); }
+.course-header > h1 + p { max-width: 56ch; margin: 0; color: var(--muted-ink); }
+
+.course-header #course-progress { margin-top: 1.35rem; }
 
 .course-layout {
   display: grid;
-  grid-template-columns: 280px minmax(680px, 820px) minmax(170px, 1fr);
+  grid-template-columns: 280px minmax(680px, 820px);
   align-items: start;
+  justify-content: center;
   gap: 1.5rem;
 }
 
@@ -175,13 +178,16 @@ pre { max-width: 100%; margin: 0; padding: 1rem; overflow-x: auto; border: 1px s
 .takeaways ul { margin: 0; padding-left: 1.25rem; }
 .takeaways li + li { margin-top: .5rem; }
 
-#course-progress { position: sticky; top: 1rem; }
-.progress-card { padding: 1.25rem; box-shadow: 0 5px 16px rgb(38 47 53 / 8%); }
-.progress-card h2 { font-size: 1rem; }
-.progress-card > p:last-child { margin: .5rem 0 0; color: var(--muted-ink); font-size: .92rem; }
+.progress-card { display: grid; grid-template-columns: auto minmax(16rem, 1fr) auto; align-items: center; gap: 1.25rem; padding: 1rem 1.25rem; box-shadow: 0 5px 16px rgb(38 47 53 / 8%); }
+.progress-card h2 { margin-bottom: .2rem; font-size: 1.05rem; }
+.progress-heading > p:last-child,
+.progress-summary > p { margin: 0; color: var(--muted-ink); font-size: .88rem; }
+.progress-summary { display: grid; gap: .35rem; }
+.remaining-time { color: var(--ink) !important; font-weight: 800; }
 .progress-track { height: .6rem; overflow: hidden; border-radius: 999px; background: #e8decc; }
 .progress-track span { display: block; height: 100%; border-radius: inherit; background: var(--green-success); transition: width .2s ease; }
-.reset-button { margin-top: .8rem; padding: .25rem 0; border: 0; color: var(--muted-ink); background: transparent; font-size: .85rem; text-decoration: underline; }
+.progress-actions { display: grid; gap: .15rem; }
+.reset-button { padding: .25rem 0; border: 0; color: var(--muted-ink); background: transparent; font-size: .85rem; text-decoration: underline; }
 
 .card-controls { display: flex; justify-content: center; gap: .75rem; padding: 1.5rem 0 3rem; }
 .primary-button,
@@ -261,12 +267,11 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
   .course-layout { grid-template-columns: minmax(0, 820px); gap: 1rem; }
   #course-nav { position: static; grid-row: 1; }
   #course-main { grid-row: 2; }
-  #course-progress { position: static; grid-row: 3; }
   .chapter-list { display: none; }
   .chapter-select-label { display: grid; gap: .35rem; color: var(--muted-ink); font-size: .9rem; font-weight: 700; }
   .chapter-select-label select { width: 100%; padding: .55rem .7rem; border: 1px solid var(--border); border-radius: .65rem; color: var(--ink); background: var(--paper-raised); }
   .report-nav-button { justify-content: center; }
-  .progress-card { padding: 1rem 1.25rem; }
+  .progress-card { grid-template-columns: auto minmax(12rem, 1fr) auto; padding: 1rem 1.25rem; }
 }
 
 @media (max-width: 420px) {
@@ -275,6 +280,8 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
   .card-controls { width: min(100% - 1rem, 1240px); }
   .course-header { padding-top: 1.5rem; }
   .course-header h1 { font-size: 2rem; }
+  .progress-card { grid-template-columns: 1fr; gap: .85rem; }
+  .progress-actions { grid-template-columns: 1fr auto; align-items: center; gap: .75rem; }
   .lesson-card,
   .progress-card,
   .results-card { padding: 1.2rem; box-shadow: none; }
@@ -307,11 +314,11 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
     <p class="course-subtitle">用 TypeScript 学 Objective-C</p>
     <h1>Learn Objective-C with TypeScript</h1>
     <p>从熟悉的类型、对象和集合概念出发，读懂 Objective-C 的表达方式。</p>
+    <aside id="course-progress" aria-label="课程进度"></aside>
   </header>
   <div class="course-layout">
     <nav id="course-nav" aria-label="课程导航"></nav>
     <main id="course-main"></main>
-    <aside id="course-progress" aria-label="课程进度"></aside>
   </div>
   <div id="card-controls" class="card-controls" aria-label="课程卡片导航">
     <button type="button" class="secondary-button" data-action="previous-card">上一张</button>
@@ -392,7 +399,7 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
           }),
           question('q-file-4', 'sequence', 'files-and-class-shape', '按编译器认识并实现一个类的顺序排列。', {
             items: [item('import', '导入 Foundation', '先让基础类型可见。'), item('interface', '写 @interface', '再声明类的形状。'), item('implementation', '写 @implementation', '最后为已声明的类提供实现。')],
-            answer: ['import', 'interface', 'implementation'], hint: '先准备依赖，再声明，最后实现。', explanation: explain('依赖声明必须先可见，随后声明类，最后才能实现该类。', '类似先 import，再写类型/类声明，最后提供实现逻辑。'),
+            initialOrder: ['interface', 'import', 'implementation'], answer: ['import', 'interface', 'implementation'], hint: '先准备依赖，再声明，最后实现。', explanation: explain('依赖声明必须先可见，随后声明类，最后才能实现该类。', '类似先 import，再写类型/类声明，最后提供实现逻辑。'),
           }),
         ],
       },
@@ -409,7 +416,7 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
             options: [option('message', '[user displayName]', '正确：方括号内先写接收者，再写选择子。'), option('reverse', '[displayName user]', '顺序反了；第一个位置必须是消息接收者。'), option('class-call', '[User displayName]', '这会向类对象发送消息，不是向 user 实例发送。')], answer: 'message', hint: '格式是 [接收者 选择子]。', explanation: explain('[user displayName] 以 user 为接收者、displayName 为选择子。', '效果近似 user.displayName()，但原生语法强调消息接收者。'),
           }),
           question('q-object-3', 'sequence', 'objects-methods-properties', '按创建并使用 User 的正常顺序排列。', {
-            items: [item('alloc', '[User alloc]', '先分配对象存储。'), item('init', '[allocatedUser init]', '再建立有效初始状态。'), item('use', '读取 user.name', '初始化完成后再使用对象。')], answer: ['alloc', 'init', 'use'], hint: '先有存储，再初始化，最后访问。', explanation: explain('alloc 负责分配，init 负责初始化；只有初始化返回对象后才应使用它。', '整体近似 new User() 后访问属性，只是原生过程分两步。'),
+            items: [item('alloc', '[User alloc]', '先分配对象存储。'), item('init', '[allocatedUser init]', '再建立有效初始状态。'), item('use', '读取 user.name', '初始化完成后再使用对象。')], initialOrder: ['init', 'alloc', 'use'], answer: ['alloc', 'init', 'use'], hint: '先有存储，再初始化，最后访问。', explanation: explain('alloc 负责分配，init 负责初始化；只有初始化返回对象后才应使用它。', '整体近似 new User() 后访问属性，只是原生过程分两步。'),
           }),
           question('q-object-4', 'spot', 'objects-methods-properties', '哪一行通过属性 setter 把名字改为 Ada？', {
             options: [option('dot', 'user.name = @"Ada";', '正确：点语法会发送 setName: 消息。'), option('local', 'NSString *name = @"Ada";', '这里只创建局部变量，没有修改 user。'), option('compare', '[user.name isEqualToString:@"Ada"]', '这里只比较字符串，没有调用 setter。')], answer: 'dot', hint: '寻找左侧是对象属性的赋值表达式。', explanation: explain('属性点语法不是直接字段语法；赋值会调用 setter，读取会调用 getter。', '看起来像 TypeScript 属性访问，但可对应显式 accessor。'),
@@ -440,7 +447,7 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
         id: 'dynamic-types-and-null', number: 4, title: '动态类型与空值', shortTitle: '类型与空值', minutes: 22, topics: ['dynamic-types-and-null'],
         cards: [
           lesson('lesson-null-id', 'id 是动态对象引用', 'id 能引用任意 Objective-C 对象，消息能否响应主要在运行时确定；它仍然只表示对象语义。', 'id value = @"Ada";\nif ([value isKindOfClass:[NSString class]]) {\n  NSLog(@"%@", value);\n}', 'id 不等同于 TypeScript 的 any：any 可绕过几乎所有静态检查并承载原始值，而 id 是 Objective-C 对象引用。', '警告：动态不等于无边界，发送消息前仍应确认对象能力。'),
-          lesson('lesson-null-generics', '轻量级泛型提示元素类型', 'NSArray<User *> * 让编译器和工具知道集合元素应是 User；运行时集合类本身不会为泛型参数生成新类型。', 'NSArray<User *> *users = @[user];\nUser *first = users.firstObject;', '接近 TypeScript 的 User[]，但 Objective-C 轻量泛型主要增强编译期诊断和代码提示。'),
+          lesson('lesson-null-generics', '轻量泛型与空值契约', 'NSArray<User *> * 让工具知道元素类型。_Nullable（或 nullable）是编译期 API 契约，表示对象引用可能为 nil；它不是运行时包装器，也不会执行运行时检查。NS_ASSUME_NONNULL_BEGIN 让范围内未标注的对象引用默认按 nonnull 检查。', 'NS_ASSUME_NONNULL_BEGIN\n@interface UserDirectory : NSObject\n- (nullable User *)userNamed:(NSString *)name;\n@property (nonatomic, copy) NSArray<User *> *users;\n@end\nNS_ASSUME_NONNULL_END', '可类比 TypeScript 的 User[] 与 T | null，但两套类型系统不完全相同：Objective-C 的 nullable 是编译期提示，不会改变运行时值。'),
           lesson('lesson-null-nil', 'nil 与 NSNull 分工', 'nil 表示没有对象引用，向 nil 发消息通常得到零值；集合不能存 nil，需要 NSNull 对象占位。', 'User *user = nil;\nNSArray *values = @[[NSNull null]];\nif (values.firstObject == [NSNull null]) { /* 缺失值 */ }', '可粗略类比 undefined/null 与显式占位对象，但 Objective-C 集合用 NSNull 才能保存“空槽位”。'),
           question('q-null-1', 'single', 'dynamic-types-and-null', '关于 id，哪项描述正确？', {
             options: [option('object', '它可引用任意 Objective-C 对象', '正确：id 是动态对象引用类型。'), option('any', '它与 TypeScript any 完全相同', '不相同：id 保留 Objective-C 对象语义，不能直接代表任意 C 标量。'), option('class', '它只能引用 NSString', 'id 不限定为某一个具体对象类。')], answer: 'object', hint: '关键是“对象”，而不是所有可能的机器值。', explanation: explain('id 可保存任意对象指针，编译器减少静态类型约束，消息能力由运行时对象决定。', '它只在“动态”这一点像 any；id 不等同于 TypeScript any。'),
@@ -449,7 +456,7 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
             options: [option('diagnostics', '编译器可据此检查常见元素类型错误', '正确：轻量泛型提供编译期诊断。'), option('completion', '编辑器可更准确提示取出元素的方法', '正确：工具能推断元素为 User *。'), option('runtime-class', '运行时会生成 NSArray<User> 新类', '不会；运行时仍是 NSArray 类对象。'), option('scalar', '它允许直接存储 int', 'Foundation 集合存对象，int 要先装箱。')], answer: ['completion', 'diagnostics'], hint: '轻量泛型重点改善编译器和编辑器，而不是创造运行时模板类。', explanation: explain('轻量泛型标注集合元素对象类型，改善警告、赋值检查与补全，不改变 NSArray 的运行时类。', '使用体验接近 User[]，但不像 TypeScript 泛型那样参与完整的结构类型系统。'),
           }),
           question('q-null-3', 'match', 'dynamic-types-and-null', '把空值机制与用途匹配起来。', {
-            items: [item('nil', 'nil', '表示没有对象引用。'), item('nsnull', '[NSNull null]', '表示可放入集合的占位对象。')], choices: [option('no-reference', '对象变量当前不指向对象', '这是 nil 的用途。'), option('collection-placeholder', '数组中保留一个明确的空占位', '这是 NSNull 对象的用途。')], answer: ['nil:no-reference', 'nsnull:collection-placeholder'], hint: '集合元素必须是对象。', explanation: explain('nil 是空对象指针，不能作为集合元素；NSNull 是可被集合保存的真实单例对象。', '可把 NSNull 看成显式 sentinel，而不是把 JavaScript null/undefined 原样搬过来。'),
+            items: [item('nil', 'nil', '表示没有对象引用；API 可用 nullable 或 _Nullable 在编译期标注这种可能性。'), item('nsnull', '[NSNull null]', '表示可放入集合的占位对象。')], choices: [option('no-reference', '对象变量当前不指向对象', '这是 nil 的用途。'), option('collection-placeholder', '数组中保留一个明确的空占位', '这是 NSNull 对象的用途。')], answer: ['nil:no-reference', 'nsnull:collection-placeholder'], hint: '集合元素必须是对象。', explanation: explain('nil 是空对象指针，不能作为集合元素；NSNull 是可被集合保存的真实单例对象。', '可把 NSNull 看成显式 sentinel，而不是把 JavaScript null/undefined 原样搬过来。'),
           }),
           question('q-null-4', 'spot', 'dynamic-types-and-null', '处理 id value 前，哪一行能检查它是否是 NSString 或其子类？', {
             options: [option('kind', '[value isKindOfClass:[NSString class]]', '正确：它接受目标类并包含子类。'), option('equal', '[value isEqual:@"NSString"]', '这是与一个字符串对象比较，不是检查类。'), option('typeof', 'typeof value === "string"', '这是 JavaScript/TypeScript 表达式，不是 Objective-C 消息。')], answer: 'kind', hint: '寻找发给对象的运行时类判断消息。', explanation: explain('isKindOfClass: 在运行时判断接收者是否为指定类或其子类的实例。', '用途近似 instanceof 或类型守卫，但通过 Objective-C 消息完成。'),
@@ -469,7 +476,7 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
             options: [option('invoke', 'done(user);', '正确：Block 变量使用函数调用语法。'), option('message', '[done user];', 'Block 调用不用消息方括号。'), option('class', '[User done];', '这会尝试向 User 类发送不存在的类消息。')], answer: 'invoke', hint: '保存后，Block 的调用外观与函数相同。', explanation: explain('非 nil Block 变量用 done(user) 调用，并按声明传入参数。', '这与调用 TypeScript 函数值 done(user) 很接近。'),
           }),
           question('q-block-3', 'sequence', 'blocks', '按一次完成回调的完整过程排列。', {
-            items: [item('declare', '声明 completion 参数的 Block 签名', '先约定可调用形状。'), item('pass', '调用方传入 Block', '再提供具体后续行为。'), item('invoke', '被调用方完成工作后执行 completion(user)', '结果就绪后触发。'), item('handle', 'Block 方法体消费 user', '最后由调用方逻辑处理结果。')], answer: ['declare', 'pass', 'invoke', 'handle'], hint: '先约定和传入函数值，结果就绪后才调用。', explanation: explain('方法先声明 Block 参数，调用方提供实现，被调用方在工作完成时调用它，随后 Block 方法体处理参数。', '流程类似 Promise 之前常见的回调函数传递与执行。'),
+            items: [item('declare', '声明 completion 参数的 Block 签名', '先约定可调用形状。'), item('pass', '调用方传入 Block', '再提供具体后续行为。'), item('invoke', '被调用方完成工作后执行 completion(user)', '结果就绪后触发。'), item('handle', 'Block 方法体消费 user', '最后由调用方逻辑处理结果。')], initialOrder: ['pass', 'declare', 'handle', 'invoke'], answer: ['declare', 'pass', 'invoke', 'handle'], hint: '先约定和传入函数值，结果就绪后才调用。', explanation: explain('方法先声明 Block 参数，调用方提供实现，被调用方在工作完成时调用它，随后 Block 方法体处理参数。', '流程类似 Promise 之前常见的回调函数传递与执行。'),
           }),
           question('q-block-4', 'multiple', 'blocks', '关于捕获的局部变量，哪些说法正确？', {
             options: [option('read', 'Block 可以读取外层自动变量', '正确：Block 会捕获词法作用域变量。'), option('block-write', '使用 __block 后可在 Block 内修改该局部变量', '正确：__block 允许重新赋值。'), option('plain-write', '不加 __block 也总能给捕获局部变量重新赋值', '默认捕获的自动局部变量在 Block 内不可重新赋值。'), option('global-only', 'Block 只能使用全局变量', 'Block 可以捕获局部词法环境。')], answer: ['block-write', 'read'], hint: '区分“读取捕获值”和“重新赋值”。', explanation: explain('Block 能读取捕获的自动变量；若要在其内部修改局部变量绑定，需要 __block。', '像闭包捕获，但比 TypeScript/JavaScript 的 let 重新赋值多一个显式标记。'),
@@ -480,7 +487,7 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
         id: 'protocols-and-delegates', number: 6, title: 'Protocol 与 Delegate', shortTitle: '委托', minutes: 22, topics: ['protocols-and-delegates'],
         cards: [
           lesson('lesson-delegate-protocol', 'Protocol 声明能力契约', '@protocol 声明一组方法；@required 与 @optional 可区分必须和可选能力。', '@protocol UserDirectoryDelegate <NSObject>\n@optional\n- (void)directoryDidAddUser:(User *)user;\n@end', '接近 TypeScript interface：描述遵循者应提供的方法，但由 Objective-C 运行时消息机制调用。'),
-          lesson('lesson-delegate-conformance', '对象声明遵循并成为委托', '类在尖括号中声明遵循 Protocol；另一个对象的 delegate 属性保存这个协作者。', '@interface UserListController : NSObject <UserDirectoryDelegate>\n@end\n\n@property (nonatomic, weak) id<UserDirectoryDelegate> delegate;', '类似 class implements Interface，再把该实例注入协作者字段。'),
+          lesson('lesson-delegate-conformance', '对象声明遵循并成为委托', '类在尖括号中声明遵循 Protocol；另一个对象的 delegate 属性保存这个协作者。', '@interface UserListController : NSObject <UserDirectoryDelegate>\n@end\n\n@interface UserDirectory : NSObject\n@property (nonatomic, weak) id<UserDirectoryDelegate> delegate;\n@end', '类似 class implements Interface，再把该实例注入协作者字段。'),
           lesson('lesson-delegate-relationship', 'Delegate 是对象之间的关系', '一个对象持有弱 delegate 引用，并在多个生命周期时点向该对象发送 Protocol 消息。Delegate 是对象关系，不只是一个回调函数。', 'if ([self.delegate respondsToSelector:@selector(directoryDidAddUser:)]) {\n  [self.delegate directoryDidAddUser:user];\n}', '它更像持有一个实现接口的 listener 对象，而不是只传入一次的 TypeScript callback。', 'weak 常用于避免目录与控制器互相强持有。'),
           question('q-delegate-1', 'completion', 'protocols-and-delegates', '哪个片段正确声明 UserDirectoryDelegate 协议？', {
             options: [option('protocol', '@protocol UserDirectoryDelegate <NSObject>\n@optional\n- (void)directoryDidAddUser:(User *)user;\n@end', '正确：@protocol 声明协议，@optional 标记后续通知方法为可选。'), option('interface', '@interface UserDirectoryDelegate : NSObject\n@end', '这声明的是类，不是 Protocol。'), option('type', 'type UserDirectoryDelegate = {}', '这是 TypeScript 类型别名语法。')], answer: 'protocol', hint: '协议有自己的 @ 关键字；可选方法前还要有 @optional。', explanation: explain('@protocol Name ... @end 建立方法契约；@optional 使后续 directoryDidAddUser: 不要求每个遵循者都实现。', '用途近似带可选成员的 interface，但遵循关系由 Objective-C 声明和消息分派使用。'),
@@ -492,7 +499,7 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
             options: [option('avoid-cycle', '避免两个协作对象形成强引用环', '正确：拥有者通常不应通过 delegate 反向拥有协作者。'), option('faster', '让方法调用自动变快', 'weak 的目的不是优化消息分派速度。'), option('optional', '让所有协议方法自动变成可选', '方法是否可选由 @optional 决定，与属性所有权无关。')], answer: 'avoid-cycle', hint: '考虑 directory 拥有控制器、控制器又拥有 directory 时会发生什么。', explanation: explain('weak delegate 不增加引用计数且目标释放后自动变 nil，常用于打破双方强持有环。', '像非拥有型 collaborator 引用；TypeScript GC 没有同样的 ARC 引用计数规则。'),
           }),
           question('q-delegate-4', 'sequence', 'protocols-and-delegates', '按目录新增用户并通知委托的顺序排列。', {
-            items: [item('assign', '把 controller 赋给 directory.delegate', '先建立两个对象之间的委托关系。'), item('add', 'directory 把 user 加入存储', '先完成自身状态变化。'), item('check', '检查 delegate 是否响应通知选择子', '可选消息发送前确认能力。'), item('notify', '向 delegate 发送 directoryDidAddUser: 消息', '最后通知协作者。')], answer: ['assign', 'add', 'check', 'notify'], hint: '先建立关系，完成业务状态，再检查并通知。', explanation: explain('委托对象先被设置；目录更新自身状态后检查可选能力，再向同一个 delegate 对象发送协议消息。', '类似注入 listener 对象后，在状态更新完成时调用其接口方法，不只是一次性 callback。'),
+            items: [item('assign', '把 controller 赋给 directory.delegate', '先建立两个对象之间的委托关系。'), item('add', 'directory 把 user 加入存储', '先完成自身状态变化。'), item('check', '检查 delegate 是否响应通知选择子', '可选消息发送前确认能力。'), item('notify', '向 delegate 发送 directoryDidAddUser: 消息', '最后通知协作者。')], initialOrder: ['add', 'assign', 'notify', 'check'], answer: ['assign', 'add', 'check', 'notify'], hint: '先建立关系，完成业务状态，再检查并通知。', explanation: explain('委托对象先被设置；目录更新自身状态后检查可选能力，再向同一个 delegate 对象发送协议消息。', '类似注入 listener 对象后，在状态更新完成时调用其接口方法，不只是一次性 callback。'),
           }),
         ],
       },
@@ -530,13 +537,13 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
             options: [option('predicate', '^BOOL(User *user) { return [user.name hasPrefix:@"A"]; }', '正确：Block 接收 User * 并返回 BOOL。'), option('no-return', '^void(User *user) { [user.name hasPrefix:@"A"]; }', '返回类型是 void，不能把判断结果交给筛选逻辑。'), option('wrong-input', '^BOOL(NSInteger index) { return index > 0; }', '它检查索引，不符合 User 谓词签名。')], answer: 'predicate', hint: '筛选谓词要接收 User * 并返回 BOOL。', explanation: explain('筛选 Block 的签名是 BOOL (^)(User *)，每个 User 的返回值决定是否保留。', '近似 TypeScript users.filter((user) => user.name.startsWith("A")) 的谓词。'),
           }),
           question('q-capstone-4', 'sequence', 'protocols-and-delegates', '新增用户后，通过 Delegate 通知界面的顺序是什么？', {
-            items: [item('store', '先把 user 加入 users', '状态变化应先完成。'), item('responds', '检查 delegate 是否响应 directoryDidAddUser:', '可选协议方法调用前检查。'), item('send', '向 delegate 发送 directoryDidAddUser:user', '把已发生的变化通知协作者。'), item('render', '界面对象收到消息后刷新展示', '通知接收者完成自己的响应。')], answer: ['store', 'responds', 'send', 'render'], hint: '先改变模型，再检查、通知，最后由接收者响应。', explanation: explain('目录先保存用户，再确认委托能力并向 delegate 对象发送协议消息，接收者随后刷新。', '像 service 更新数组后调用 listener 接口；Delegate 是对象关系，不只是一个回调。'),
+            items: [item('store', '先把 user 加入 users', '状态变化应先完成。'), item('responds', '检查 delegate 是否响应 directoryDidAddUser:', '可选协议方法调用前检查。'), item('send', '向 delegate 发送 directoryDidAddUser:user', '把已发生的变化通知协作者。'), item('render', '界面对象收到消息后刷新展示', '通知接收者完成自己的响应。')], initialOrder: ['responds', 'store', 'render', 'send'], answer: ['store', 'responds', 'send', 'render'], hint: '先改变模型，再检查、通知，最后由接收者响应。', explanation: explain('目录先保存用户，再确认委托能力并向 delegate 对象发送协议消息，接收者随后刷新。', '像 service 更新数组后调用 listener 接口；Delegate 是对象关系，不只是一个回调。'),
           }),
           question('q-capstone-5', 'spot', 'ownership-and-categories', 'directory 由 controller 强持有时，哪条 delegate 声明最能避免二者形成强引用环？', {
             options: [option('weak', '@property (nonatomic, weak) id<UserDirectoryDelegate> delegate;', '正确：目录不反向拥有控制器。'), option('strong', '@property (nonatomic, strong) id<UserDirectoryDelegate> delegate;', '若控制器已强持有目录，这可能闭合强引用环。'), option('copy', '@property (nonatomic, copy) id<UserDirectoryDelegate> delegate;', 'delegate 不是通过复制表达协作关系的值。')], answer: 'weak', hint: '反向协作引用通常不负责拥有控制器。', explanation: explain('weak delegate 不拥有 controller，controller 释放后属性自动清零，从而打破 controller → directory → controller 的强环。', 'TypeScript GC 会追踪可达性；ARC 需要显式标注非拥有边。'),
           }),
           question('q-capstone-6', 'sequence', 'objects-methods-properties', '从创建目录到界面收到筛选结果，排列完整流程。', {
-            items: [item('create', '用 alloc/init 创建 UserDirectory', '先得到已初始化的服务对象。'), item('delegate', '设置弱 delegate 关系', '建立后续通知目标。'), item('add', '发送 addUser: 消息保存用户', '通过实例消息修改目录状态。'), item('notify', '目录检查并向 delegate 发送 directoryDidAddUser:user', '新增完成后立即把这个 User 通知给协作者。'), item('filter', 'delegate 收到 user 后调用 usersMatching: 并传入谓词 Block', '筛选由通知接收者在新增通知之后发起。'), item('consume', '界面读取筛选结果并展示名称', '最后消费 Foundation 集合中的 User。')], answer: ['create', 'delegate', 'add', 'notify', 'filter', 'consume'], hint: '对象先初始化并建立关系；保存后立即通知，再由 delegate 发起筛选并展示。', explanation: explain('alloc/init 创建目录并建立弱委托关系；addUser: 先保存用户，再用 directoryDidAddUser: 把新增的 User 通知 delegate，delegate 随后调用 usersMatching: 传入谓词 Block，最后消费筛选结果。', '整体类似 service push 数据后把新增项通知 listener，再由 listener 调用 filter 查询并更新 UI；但 Delegate 仍是 Objective-C 对象关系。'),
+            items: [item('create', '用 alloc/init 创建 UserDirectory', '先得到已初始化的服务对象。'), item('delegate', '设置弱 delegate 关系', '建立后续通知目标。'), item('add', '发送 addUser: 消息保存用户', '通过实例消息修改目录状态。'), item('notify', '目录检查并向 delegate 发送 directoryDidAddUser:user', '新增完成后立即把这个 User 通知给协作者。'), item('filter', 'delegate 收到 user 后调用 usersMatching: 并传入谓词 Block', '筛选由通知接收者在新增通知之后发起。'), item('consume', '界面读取筛选结果并展示名称', '最后消费 Foundation 集合中的 User。')], initialOrder: ['delegate', 'create', 'add', 'filter', 'notify', 'consume'], answer: ['create', 'delegate', 'add', 'notify', 'filter', 'consume'], hint: '对象先初始化并建立关系；保存后立即通知，再由 delegate 发起筛选并展示。', explanation: explain('alloc/init 创建目录并建立弱委托关系；addUser: 先保存用户，再用 directoryDidAddUser: 把新增的 User 通知 delegate，delegate 随后调用 usersMatching: 传入谓词 Block，最后消费筛选结果。', '整体类似 service push 数据后把新增项通知 listener，再由 listener 调用 filter 查询并更新 UI；但 Delegate 仍是 Objective-C 对象关系。'),
           }),
         ],
       },
@@ -579,9 +586,11 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
     var questionIds = [];
     var questionTopics = {};
     var topics = [];
+    var chapterProgress = [];
 
     chapters.forEach(function inspectChapter(chapter) {
       if (!chapter || typeof chapter !== 'object') return;
+      var chapterCardIds = [];
       if (Array.isArray(chapter.topics)) {
         chapter.topics.forEach(function addTopic(topic) {
           if (typeof topic === 'string' && topics.indexOf(topic) === -1) topics.push(topic);
@@ -590,7 +599,10 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
       if (!Array.isArray(chapter.cards)) return;
       chapter.cards.forEach(function inspectCard(card) {
         if (!card || typeof card !== 'object') return;
-        if (typeof card.id === 'string') cards.push(card.id);
+        if (typeof card.id === 'string') {
+          cards.push(card.id);
+          chapterCardIds.push(card.id);
+        }
         if (card.kind !== 'question' || typeof card.id !== 'string') return;
         questionIds.push(card.id);
         if (typeof card.topic === 'string') {
@@ -598,6 +610,13 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
           if (topics.indexOf(card.topic) === -1) topics.push(card.topic);
         }
       });
+      if (typeof chapter.id === 'string') {
+        chapterProgress.push({
+          id: chapter.id,
+          cardIds: uniqueStrings(chapterCardIds),
+          minutes: Number.isFinite(chapter.minutes) && chapter.minutes > 0 ? chapter.minutes : 0,
+        });
+      }
     });
 
     return {
@@ -606,7 +625,23 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
       questionIds: uniqueStrings(questionIds),
       questionTopics: questionTopics,
       topics: topics,
+      chapterProgress: chapterProgress,
     };
+  }
+
+  function completedChapterIds(parts, viewed) {
+    return parts.chapterProgress.filter(function isChapterComplete(chapter) {
+      return chapter.cardIds.length > 0 && chapter.cardIds.every(function cardWasViewed(cardId) {
+        return viewed.indexOf(cardId) !== -1;
+      });
+    }).map(function chapterId(chapter) { return chapter.id; });
+  }
+
+  function validPosition(parts, position, fallback) {
+    if (!position || typeof position !== 'object' || Array.isArray(position)) return fallback;
+    var chapter = parts.chapterProgress.find(function matches(candidate) { return candidate.id === position.chapterId; });
+    if (!chapter || typeof position.cardId !== 'string' || chapter.cardIds.indexOf(position.cardId) === -1) return fallback;
+    return { chapterId: chapter.id, cardId: position.cardId };
   }
 
   function initialState(parts, storageAvailable) {
@@ -624,18 +659,19 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
     };
   }
 
-  function hydrate(saved, fallback, storageAvailable) {
+  function hydrate(saved, fallback, storageAvailable, parts) {
     if (!saved || typeof saved !== 'object' || Array.isArray(saved) || saved.version !== VERSION) return fallback;
+    var viewed = uniqueStrings(saved.viewed).filter(function isCourseCard(cardId) {
+      return parts.cards.indexOf(cardId) !== -1;
+    });
     return {
       version: VERSION,
-      position: saved.position && typeof saved.position === 'object' && !Array.isArray(saved.position)
-        ? { chapterId: saved.position.chapterId || null, cardId: saved.position.cardId || null }
-        : fallback.position,
-      viewed: uniqueStrings(saved.viewed),
+      position: validPosition(parts, saved.position, fallback.position),
+      viewed: viewed,
       answers: saved.answers && typeof saved.answers === 'object' && !Array.isArray(saved.answers)
         ? saved.answers
         : {},
-      completedChapters: uniqueStrings(saved.completedChapters),
+      completedChapters: completedChapterIds(parts, viewed),
       startedAt: typeof saved.startedAt === 'string' ? saved.startedAt : fallback.startedAt,
       storageAvailable: storageAvailable,
     };
@@ -664,7 +700,7 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
         if (raw !== null && raw !== undefined) {
           try {
             var parsed = JSON.parse(raw);
-            state = hydrate(parsed, state, storageAvailable);
+            state = hydrate(parsed, state, storageAvailable, parts);
           } catch (error) {
             // Invalid persisted JSON starts a fresh in-memory session.
           }
@@ -729,8 +765,12 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
       },
 
       markViewed: function markViewed(cardId) {
-        if (typeof cardId !== 'string' || state.viewed.indexOf(cardId) !== -1) return;
-        replace(Object.assign({}, state, { viewed: state.viewed.concat(cardId) }));
+        if (typeof cardId !== 'string' || parts.cards.indexOf(cardId) === -1 || state.viewed.indexOf(cardId) !== -1) return;
+        var viewed = state.viewed.concat(cardId);
+        replace(Object.assign({}, state, {
+          viewed: viewed,
+          completedChapters: completedChapterIds(parts, viewed),
+        }));
       },
 
       recordAnswer: function recordAnswer(questionId, selected, correct, topic) {
@@ -768,6 +808,22 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
         var viewed = parts.cards.filter(function isViewed(cardId) {
           return state.viewed.indexOf(cardId) !== -1;
         }).length;
+        var chapters = parts.chapterProgress.map(function chapterState(chapter) {
+          var chapterViewed = chapter.cardIds.filter(function isViewed(cardId) {
+            return state.viewed.indexOf(cardId) !== -1;
+          }).length;
+          return {
+            id: chapter.id,
+            viewed: chapterViewed,
+            totalCards: chapter.cardIds.length,
+            complete: chapter.cardIds.length > 0 && chapterViewed === chapter.cardIds.length,
+          };
+        });
+        var remainingMinutes = Math.ceil(parts.chapterProgress.reduce(function addChapterMinutes(total, chapter, index) {
+          var chapterState = chapters[index];
+          if (!chapterState || chapterState.totalCards === 0) return total;
+          return total + chapter.minutes * ((chapterState.totalCards - chapterState.viewed) / chapterState.totalCards);
+        }, 0));
         var answeredIds = parts.questionIds.filter(function isAnswered(questionId) {
           return Object.prototype.hasOwnProperty.call(state.answers, questionId);
         });
@@ -778,6 +834,8 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
           viewed: viewed,
           totalCards: parts.cards.length,
           percent: parts.cards.length === 0 ? 0 : Math.round((viewed / parts.cards.length) * 100),
+          remainingMinutes: remainingMinutes,
+          chapters: chapters,
           answered: answeredIds.length,
           totalQuestions: parts.questionIds.length,
           firstAttemptCorrect: firstAttemptCorrect,
@@ -829,9 +887,17 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
     var activeChapterId = showingResults ? null : currentChapterId(state);
     var chapters = course && Array.isArray(course.chapters) ? course.chapters : [];
     var answered = progress && Number.isFinite(progress.answered) ? progress.answered : 0;
+    var chapterProgress = progress && Array.isArray(progress.chapters) ? progress.chapters : [];
+    function progressForChapter(chapterId) {
+      return chapterProgress.find(function matches(item) { return item.id === chapterId; }) || { viewed: 0, totalCards: 0, complete: false };
+    }
+    function chapterProgressLabel(chapterId) {
+      var item = progressForChapter(chapterId);
+      return item.complete ? '已完成' : '已浏览 ' + item.viewed + ' / ' + item.totalCards;
+    }
     var options = chapters.map(function renderOption(chapter) {
       return '<option value="' + escapeHtml(chapter.id) + '"' + (chapter.id === activeChapterId ? ' selected' : '') + '>'
-        + '第 ' + escapeHtml(chapter.number) + ' 章：' + escapeHtml(chapter.shortTitle || chapter.title) + '</option>';
+        + '第 ' + escapeHtml(chapter.number) + ' 章：' + escapeHtml(chapter.shortTitle || chapter.title) + '（' + escapeHtml(chapterProgressLabel(chapter.id)) + '）</option>';
     }).join('');
     var buttons = chapters.map(function renderChapter(chapter) {
       var isCurrent = chapter.id === activeChapterId;
@@ -839,7 +905,7 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
         + (isCurrent ? ' aria-current="page"' : '') + '>'
         + '<span class="chapter-number">' + escapeHtml(chapter.number) + '</span>'
         + '<span>第 ' + escapeHtml(chapter.number) + ' 章<br><strong>' + escapeHtml(chapter.shortTitle || chapter.title) + '</strong></span>'
-        + '<small>' + escapeHtml(chapter.minutes) + ' 分钟</small>'
+        + '<small data-chapter-progress="' + escapeHtml(chapter.id) + '">' + escapeHtml(chapterProgressLabel(chapter.id)) + '</small>'
         + '</button></li>';
     }).join('');
 
@@ -908,7 +974,8 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
 
   function renderSequenceControl(card, selected, disabled) {
     var values = selectedValues(selected);
-    var order = values.length === (card.items || []).length ? values : (card.items || []).map(function itemId(item) { return item.id; });
+    var initialOrder = Array.isArray(card.initialOrder) ? card.initialOrder : (card.items || []).map(function itemId(item) { return item.id; });
+    var order = values.length === (card.items || []).length ? values : initialOrder;
     return '<ol class="sequence-options" data-sequence>' + order.map(function renderSequenceItem(itemId, index) {
       var item = optionById(card.items, itemId);
       if (!item) return '';
@@ -1005,9 +1072,10 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
     var percent = progress && Number.isFinite(progress.percent) ? progress.percent : 0;
     var answered = progress && Number.isFinite(progress.answered) ? progress.answered : 0;
     var firstAttemptCorrect = progress && Number.isFinite(progress.firstAttemptCorrect) ? progress.firstAttemptCorrect : 0;
-    return '<section class="progress-card" aria-labelledby="progress-title"><p class="eyebrow">学习进度</p><h2 id="progress-title">已浏览 ' + viewed + ' / ' + total + '</h2>'
-      + '<div class="progress-track" role="progressbar" aria-label="课程浏览进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + percent + '"><span style="width: ' + percent + '%"></span></div>'
-      + '<p>' + percent + '% 已完成浏览</p><p class="progress-score">首次答对 ' + firstAttemptCorrect + ' / ' + answered + '</p><button type="button" class="reset-button" data-action="open-reset">重置进度</button></section>';
+    var remainingMinutes = progress && Number.isFinite(progress.remainingMinutes) ? Math.max(0, progress.remainingMinutes) : 0;
+    return '<section class="progress-card" aria-labelledby="progress-title"><div class="progress-heading"><p class="eyebrow">学习状态</p><h2 id="progress-title">总体进度 ' + percent + '%</h2><p>已浏览 ' + viewed + ' / ' + total + ' 张卡片</p></div>'
+      + '<div class="progress-summary"><p class="remaining-time">预计剩余 ' + remainingMinutes + ' 分钟</p><div class="progress-track" role="progressbar" aria-label="课程浏览进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + percent + '"><span style="width: ' + percent + '%"></span></div>'
+      + '<p class="progress-score">首次答对 ' + firstAttemptCorrect + ' / ' + answered + '</p></div><div class="progress-actions"><button type="button" class="primary-button" data-action="continue-learning">继续学习</button><button type="button" class="reset-button" data-action="open-reset">重置进度</button></div></section>';
   }
 
   function renderResults(progress, mastery, reviewTargets) {
@@ -1290,6 +1358,7 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
           else if (action === 'next-card') showResults();
         }
         if (action === 'open-results') showResults();
+        if (action === 'continue-learning') activate(active.chapter, active.card);
         if (action === 'review-topic') {
           var targetCard = reviewTargets()[actionTarget.getAttribute('data-topic')];
           var targetPosition = positionForCard(course, targetCard);

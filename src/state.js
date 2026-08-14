@@ -33,9 +33,11 @@
     var questionIds = [];
     var questionTopics = {};
     var topics = [];
+    var chapterProgress = [];
 
     chapters.forEach(function inspectChapter(chapter) {
       if (!chapter || typeof chapter !== 'object') return;
+      var chapterCardIds = [];
       if (Array.isArray(chapter.topics)) {
         chapter.topics.forEach(function addTopic(topic) {
           if (typeof topic === 'string' && topics.indexOf(topic) === -1) topics.push(topic);
@@ -44,7 +46,10 @@
       if (!Array.isArray(chapter.cards)) return;
       chapter.cards.forEach(function inspectCard(card) {
         if (!card || typeof card !== 'object') return;
-        if (typeof card.id === 'string') cards.push(card.id);
+        if (typeof card.id === 'string') {
+          cards.push(card.id);
+          chapterCardIds.push(card.id);
+        }
         if (card.kind !== 'question' || typeof card.id !== 'string') return;
         questionIds.push(card.id);
         if (typeof card.topic === 'string') {
@@ -52,6 +57,13 @@
           if (topics.indexOf(card.topic) === -1) topics.push(card.topic);
         }
       });
+      if (typeof chapter.id === 'string') {
+        chapterProgress.push({
+          id: chapter.id,
+          cardIds: uniqueStrings(chapterCardIds),
+          minutes: Number.isFinite(chapter.minutes) && chapter.minutes > 0 ? chapter.minutes : 0,
+        });
+      }
     });
 
     return {
@@ -60,7 +72,23 @@
       questionIds: uniqueStrings(questionIds),
       questionTopics: questionTopics,
       topics: topics,
+      chapterProgress: chapterProgress,
     };
+  }
+
+  function completedChapterIds(parts, viewed) {
+    return parts.chapterProgress.filter(function isChapterComplete(chapter) {
+      return chapter.cardIds.length > 0 && chapter.cardIds.every(function cardWasViewed(cardId) {
+        return viewed.indexOf(cardId) !== -1;
+      });
+    }).map(function chapterId(chapter) { return chapter.id; });
+  }
+
+  function validPosition(parts, position, fallback) {
+    if (!position || typeof position !== 'object' || Array.isArray(position)) return fallback;
+    var chapter = parts.chapterProgress.find(function matches(candidate) { return candidate.id === position.chapterId; });
+    if (!chapter || typeof position.cardId !== 'string' || chapter.cardIds.indexOf(position.cardId) === -1) return fallback;
+    return { chapterId: chapter.id, cardId: position.cardId };
   }
 
   function initialState(parts, storageAvailable) {
@@ -78,18 +106,19 @@
     };
   }
 
-  function hydrate(saved, fallback, storageAvailable) {
+  function hydrate(saved, fallback, storageAvailable, parts) {
     if (!saved || typeof saved !== 'object' || Array.isArray(saved) || saved.version !== VERSION) return fallback;
+    var viewed = uniqueStrings(saved.viewed).filter(function isCourseCard(cardId) {
+      return parts.cards.indexOf(cardId) !== -1;
+    });
     return {
       version: VERSION,
-      position: saved.position && typeof saved.position === 'object' && !Array.isArray(saved.position)
-        ? { chapterId: saved.position.chapterId || null, cardId: saved.position.cardId || null }
-        : fallback.position,
-      viewed: uniqueStrings(saved.viewed),
+      position: validPosition(parts, saved.position, fallback.position),
+      viewed: viewed,
       answers: saved.answers && typeof saved.answers === 'object' && !Array.isArray(saved.answers)
         ? saved.answers
         : {},
-      completedChapters: uniqueStrings(saved.completedChapters),
+      completedChapters: completedChapterIds(parts, viewed),
       startedAt: typeof saved.startedAt === 'string' ? saved.startedAt : fallback.startedAt,
       storageAvailable: storageAvailable,
     };
@@ -118,7 +147,7 @@
         if (raw !== null && raw !== undefined) {
           try {
             var parsed = JSON.parse(raw);
-            state = hydrate(parsed, state, storageAvailable);
+            state = hydrate(parsed, state, storageAvailable, parts);
           } catch (error) {
             // Invalid persisted JSON starts a fresh in-memory session.
           }
@@ -183,8 +212,12 @@
       },
 
       markViewed: function markViewed(cardId) {
-        if (typeof cardId !== 'string' || state.viewed.indexOf(cardId) !== -1) return;
-        replace(Object.assign({}, state, { viewed: state.viewed.concat(cardId) }));
+        if (typeof cardId !== 'string' || parts.cards.indexOf(cardId) === -1 || state.viewed.indexOf(cardId) !== -1) return;
+        var viewed = state.viewed.concat(cardId);
+        replace(Object.assign({}, state, {
+          viewed: viewed,
+          completedChapters: completedChapterIds(parts, viewed),
+        }));
       },
 
       recordAnswer: function recordAnswer(questionId, selected, correct, topic) {
@@ -222,6 +255,22 @@
         var viewed = parts.cards.filter(function isViewed(cardId) {
           return state.viewed.indexOf(cardId) !== -1;
         }).length;
+        var chapters = parts.chapterProgress.map(function chapterState(chapter) {
+          var chapterViewed = chapter.cardIds.filter(function isViewed(cardId) {
+            return state.viewed.indexOf(cardId) !== -1;
+          }).length;
+          return {
+            id: chapter.id,
+            viewed: chapterViewed,
+            totalCards: chapter.cardIds.length,
+            complete: chapter.cardIds.length > 0 && chapterViewed === chapter.cardIds.length,
+          };
+        });
+        var remainingMinutes = Math.ceil(parts.chapterProgress.reduce(function addChapterMinutes(total, chapter, index) {
+          var chapterState = chapters[index];
+          if (!chapterState || chapterState.totalCards === 0) return total;
+          return total + chapter.minutes * ((chapterState.totalCards - chapterState.viewed) / chapterState.totalCards);
+        }, 0));
         var answeredIds = parts.questionIds.filter(function isAnswered(questionId) {
           return Object.prototype.hasOwnProperty.call(state.answers, questionId);
         });
@@ -232,6 +281,8 @@
           viewed: viewed,
           totalCards: parts.cards.length,
           percent: parts.cards.length === 0 ? 0 : Math.round((viewed / parts.cards.length) * 100),
+          remainingMinutes: remainingMinutes,
+          chapters: chapters,
           answered: answeredIds.length,
           totalQuestions: parts.questionIds.length,
           firstAttemptCorrect: firstAttemptCorrect,

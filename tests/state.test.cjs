@@ -9,6 +9,7 @@ const fixtureCourse = {
   chapters: [
     {
       id: 'fixture',
+      minutes: 50,
       topics: ['properties'],
       cards: [
         { id: 'card-1', kind: 'lesson' },
@@ -20,6 +21,7 @@ const fixtureCourse = {
     },
     {
       id: 'challenge',
+      minutes: 40,
       topics: ['properties', 'ownership'],
       cards: [
         { id: 'q-o1', kind: 'question', topic: 'ownership' },
@@ -108,6 +110,11 @@ test('initial progress derives card and question totals and avoids zero division
     viewed: 0,
     totalCards: 9,
     percent: 0,
+    remainingMinutes: 90,
+    chapters: [
+      { id: 'fixture', viewed: 0, totalCards: 5, complete: false },
+      { id: 'challenge', viewed: 0, totalCards: 4, complete: false },
+    ],
     answered: 0,
     totalQuestions: 8,
     firstAttemptCorrect: 0,
@@ -125,6 +132,7 @@ test('duplicate viewed cards count once and position is persisted', () => {
   assert.deepEqual(store.getState().viewed, ['card-1']);
   assert.equal(store.getProgress().viewed, 1);
   assert.equal(store.getProgress().percent, 11);
+  assert.equal(store.getProgress().remainingMinutes, 80);
   assert.deepEqual(createStore({ storage, storageKey: 'test', course: fixtureCourse }).getState().position, {
     chapterId: 'fixture',
     cardId: 'card-1',
@@ -149,10 +157,57 @@ test('mastery uses first-attempt results and treats 75 percent as mastered', () 
     viewed: 0,
     totalCards: 9,
     percent: 0,
+    remainingMinutes: 90,
+    chapters: [
+      { id: 'fixture', viewed: 0, totalCards: 5, complete: false },
+      { id: 'challenge', viewed: 0, totalCards: 4, complete: false },
+    ],
     answered: 5,
     totalQuestions: 8,
     firstAttemptCorrect: 3,
   });
+});
+
+test('viewing every card completes its chapter and persists the completion', () => {
+  const storage = memoryStorage();
+  const store = createStore({ storage, storageKey: 'test', course: fixtureCourse });
+
+  for (const cardId of ['card-1', 'q-p1', 'q-p2', 'q-p3', 'q-p4']) store.markViewed(cardId);
+
+  assert.deepEqual(store.getState().completedChapters, ['fixture']);
+  assert.deepEqual(store.getProgress().chapters, [
+    { id: 'fixture', viewed: 5, totalCards: 5, complete: true },
+    { id: 'challenge', viewed: 0, totalCards: 4, complete: false },
+  ]);
+  assert.equal(store.getProgress().remainingMinutes, 40);
+  assert.deepEqual(createStore({ storage, storageKey: 'test', course: fixtureCourse }).getState().completedChapters, ['fixture']);
+});
+
+test('remaining time reaches zero only after all chapter cards are viewed', () => {
+  const store = createStore({ storage: memoryStorage(), storageKey: 'test', course: fixtureCourse });
+  for (const cardId of ['card-1', 'q-p1', 'q-p2', 'q-p3', 'q-p4', 'q-o1', 'q-o2', 'q-o3']) store.markViewed(cardId);
+
+  assert.equal(store.getProgress().remainingMinutes, 10);
+  store.markViewed('q-o4');
+  assert.equal(store.getProgress().remainingMinutes, 0);
+  assert.deepEqual(store.getState().completedChapters, ['fixture', 'challenge']);
+});
+
+test('hydration drops stale viewed and completed chapter identifiers and derives completion safely', () => {
+  const storage = memoryStorage();
+  storage.setItem('test', JSON.stringify({
+    version: 1,
+    position: { chapterId: 'missing', cardId: 'missing-card' },
+    viewed: ['card-1', 'q-p1', 'q-p2', 'q-p3', 'q-p4', 'ghost-card'],
+    answers: {},
+    completedChapters: ['challenge', 'ghost-chapter'],
+    startedAt: '2026-08-14T00:00:00.000Z',
+  }));
+
+  const state = createStore({ storage, storageKey: 'test', course: fixtureCourse }).getState();
+  assert.deepEqual(state.position, { chapterId: 'fixture', cardId: null });
+  assert.deepEqual(state.viewed, ['card-1', 'q-p1', 'q-p2', 'q-p3', 'q-p4']);
+  assert.deepEqual(state.completedChapters, ['fixture']);
 });
 
 test('state reloads from valid persisted JSON', () => {

@@ -83,12 +83,15 @@ button:disabled { cursor: not-allowed; opacity: .48; }
   letter-spacing: -.06em;
 }
 
-.course-header > p:last-child { max-width: 56ch; margin: 0; color: var(--muted-ink); }
+.course-header > h1 + p { max-width: 56ch; margin: 0; color: var(--muted-ink); }
+
+.course-header #course-progress { margin-top: 1.35rem; }
 
 .course-layout {
   display: grid;
-  grid-template-columns: 280px minmax(680px, 820px) minmax(170px, 1fr);
+  grid-template-columns: 280px minmax(680px, 820px);
   align-items: start;
+  justify-content: center;
   gap: 1.5rem;
 }
 
@@ -169,13 +172,16 @@ pre { max-width: 100%; margin: 0; padding: 1rem; overflow-x: auto; border: 1px s
 .takeaways ul { margin: 0; padding-left: 1.25rem; }
 .takeaways li + li { margin-top: .5rem; }
 
-#course-progress { position: sticky; top: 1rem; }
-.progress-card { padding: 1.25rem; box-shadow: 0 5px 16px rgb(38 47 53 / 8%); }
-.progress-card h2 { font-size: 1rem; }
-.progress-card > p:last-child { margin: .5rem 0 0; color: var(--muted-ink); font-size: .92rem; }
+.progress-card { display: grid; grid-template-columns: auto minmax(16rem, 1fr) auto; align-items: center; gap: 1.25rem; padding: 1rem 1.25rem; box-shadow: 0 5px 16px rgb(38 47 53 / 8%); }
+.progress-card h2 { margin-bottom: .2rem; font-size: 1.05rem; }
+.progress-heading > p:last-child,
+.progress-summary > p { margin: 0; color: var(--muted-ink); font-size: .88rem; }
+.progress-summary { display: grid; gap: .35rem; }
+.remaining-time { color: var(--ink) !important; font-weight: 800; }
 .progress-track { height: .6rem; overflow: hidden; border-radius: 999px; background: #e8decc; }
 .progress-track span { display: block; height: 100%; border-radius: inherit; background: var(--green-success); transition: width .2s ease; }
-.reset-button { margin-top: .8rem; padding: .25rem 0; border: 0; color: var(--muted-ink); background: transparent; font-size: .85rem; text-decoration: underline; }
+.progress-actions { display: grid; gap: .15rem; }
+.reset-button { padding: .25rem 0; border: 0; color: var(--muted-ink); background: transparent; font-size: .85rem; text-decoration: underline; }
 
 .card-controls { display: flex; justify-content: center; gap: .75rem; padding: 1.5rem 0 3rem; }
 .primary-button,
@@ -255,12 +261,11 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
   .course-layout { grid-template-columns: minmax(0, 820px); gap: 1rem; }
   #course-nav { position: static; grid-row: 1; }
   #course-main { grid-row: 2; }
-  #course-progress { position: static; grid-row: 3; }
   .chapter-list { display: none; }
   .chapter-select-label { display: grid; gap: .35rem; color: var(--muted-ink); font-size: .9rem; font-weight: 700; }
   .chapter-select-label select { width: 100%; padding: .55rem .7rem; border: 1px solid var(--border); border-radius: .65rem; color: var(--ink); background: var(--paper-raised); }
   .report-nav-button { justify-content: center; }
-  .progress-card { padding: 1rem 1.25rem; }
+  .progress-card { grid-template-columns: auto minmax(12rem, 1fr) auto; padding: 1rem 1.25rem; }
 }
 
 @media (max-width: 420px) {
@@ -269,6 +274,8 @@ dialog::backdrop { background: rgb(16 42 67 / 38%); }
   .card-controls { width: min(100% - 1rem, 1240px); }
   .course-header { padding-top: 1.5rem; }
   .course-header h1 { font-size: 2rem; }
+  .progress-card { grid-template-columns: 1fr; gap: .85rem; }
+  .progress-actions { grid-template-columns: 1fr auto; align-items: center; gap: .75rem; }
   .lesson-card,
   .progress-card,
   .results-card { padding: 1.2rem; box-shadow: none; }

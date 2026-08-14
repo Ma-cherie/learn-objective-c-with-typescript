@@ -18,9 +18,17 @@
     var activeChapterId = showingResults ? null : currentChapterId(state);
     var chapters = course && Array.isArray(course.chapters) ? course.chapters : [];
     var answered = progress && Number.isFinite(progress.answered) ? progress.answered : 0;
+    var chapterProgress = progress && Array.isArray(progress.chapters) ? progress.chapters : [];
+    function progressForChapter(chapterId) {
+      return chapterProgress.find(function matches(item) { return item.id === chapterId; }) || { viewed: 0, totalCards: 0, complete: false };
+    }
+    function chapterProgressLabel(chapterId) {
+      var item = progressForChapter(chapterId);
+      return item.complete ? '已完成' : '已浏览 ' + item.viewed + ' / ' + item.totalCards;
+    }
     var options = chapters.map(function renderOption(chapter) {
       return '<option value="' + escapeHtml(chapter.id) + '"' + (chapter.id === activeChapterId ? ' selected' : '') + '>'
-        + '第 ' + escapeHtml(chapter.number) + ' 章：' + escapeHtml(chapter.shortTitle || chapter.title) + '</option>';
+        + '第 ' + escapeHtml(chapter.number) + ' 章：' + escapeHtml(chapter.shortTitle || chapter.title) + '（' + escapeHtml(chapterProgressLabel(chapter.id)) + '）</option>';
     }).join('');
     var buttons = chapters.map(function renderChapter(chapter) {
       var isCurrent = chapter.id === activeChapterId;
@@ -28,7 +36,7 @@
         + (isCurrent ? ' aria-current="page"' : '') + '>'
         + '<span class="chapter-number">' + escapeHtml(chapter.number) + '</span>'
         + '<span>第 ' + escapeHtml(chapter.number) + ' 章<br><strong>' + escapeHtml(chapter.shortTitle || chapter.title) + '</strong></span>'
-        + '<small>' + escapeHtml(chapter.minutes) + ' 分钟</small>'
+        + '<small data-chapter-progress="' + escapeHtml(chapter.id) + '">' + escapeHtml(chapterProgressLabel(chapter.id)) + '</small>'
         + '</button></li>';
     }).join('');
 
@@ -97,7 +105,8 @@
 
   function renderSequenceControl(card, selected, disabled) {
     var values = selectedValues(selected);
-    var order = values.length === (card.items || []).length ? values : (card.items || []).map(function itemId(item) { return item.id; });
+    var initialOrder = Array.isArray(card.initialOrder) ? card.initialOrder : (card.items || []).map(function itemId(item) { return item.id; });
+    var order = values.length === (card.items || []).length ? values : initialOrder;
     return '<ol class="sequence-options" data-sequence>' + order.map(function renderSequenceItem(itemId, index) {
       var item = optionById(card.items, itemId);
       if (!item) return '';
@@ -194,9 +203,10 @@
     var percent = progress && Number.isFinite(progress.percent) ? progress.percent : 0;
     var answered = progress && Number.isFinite(progress.answered) ? progress.answered : 0;
     var firstAttemptCorrect = progress && Number.isFinite(progress.firstAttemptCorrect) ? progress.firstAttemptCorrect : 0;
-    return '<section class="progress-card" aria-labelledby="progress-title"><p class="eyebrow">学习进度</p><h2 id="progress-title">已浏览 ' + viewed + ' / ' + total + '</h2>'
-      + '<div class="progress-track" role="progressbar" aria-label="课程浏览进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + percent + '"><span style="width: ' + percent + '%"></span></div>'
-      + '<p>' + percent + '% 已完成浏览</p><p class="progress-score">首次答对 ' + firstAttemptCorrect + ' / ' + answered + '</p><button type="button" class="reset-button" data-action="open-reset">重置进度</button></section>';
+    var remainingMinutes = progress && Number.isFinite(progress.remainingMinutes) ? Math.max(0, progress.remainingMinutes) : 0;
+    return '<section class="progress-card" aria-labelledby="progress-title"><div class="progress-heading"><p class="eyebrow">学习状态</p><h2 id="progress-title">总体进度 ' + percent + '%</h2><p>已浏览 ' + viewed + ' / ' + total + ' 张卡片</p></div>'
+      + '<div class="progress-summary"><p class="remaining-time">预计剩余 ' + remainingMinutes + ' 分钟</p><div class="progress-track" role="progressbar" aria-label="课程浏览进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + percent + '"><span style="width: ' + percent + '%"></span></div>'
+      + '<p class="progress-score">首次答对 ' + firstAttemptCorrect + ' / ' + answered + '</p></div><div class="progress-actions"><button type="button" class="primary-button" data-action="continue-learning">继续学习</button><button type="button" class="reset-button" data-action="open-reset">重置进度</button></div></section>';
   }
 
   function renderResults(progress, mastery, reviewTargets) {
